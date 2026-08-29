@@ -1,5 +1,6 @@
 import type { RouteObject } from 'react-router-dom'
 import App from '../App'
+import { ProtectedRoute } from '../features/auth/ProtectedRoute'
 
 export const routes: RouteObject[] = [
   {
@@ -7,36 +8,41 @@ export const routes: RouteObject[] = [
     element: <App />,
     children: [
       {
-        index: true,
-        lazy: () => import('../pages/Dashboard').then((m) => ({ Component: m.default })),
-      },
-      {
-        path: 'topics',
-        lazy: () => import('../pages/Topics').then((m) => ({ Component: m.default })),
-      },
-      {
-        path: 'topics/:topicId',
-        lazy: () => import('../pages/TopicDetail').then((m) => ({ Component: m.default })),
-      },
-      {
-        path: 'study/:topicId',
-        lazy: () => import('../pages/Study').then((m) => ({ Component: m.default })),
-      },
-      {
-        path: 'study/mixed',
-        lazy: () => import('../pages/MixedReview').then((m) => ({ Component: m.default })),
-      },
-      {
-        path: 'study/weak',
-        lazy: () => import('../pages/WeakCards').then((m) => ({ Component: m.default })),
-      },
-      {
-        path: 'study/due',
-        lazy: () => import('../pages/DueCards').then((m) => ({ Component: m.default })),
-      },
-      {
-        path: 'settings',
-        lazy: () => import('../pages/Settings').then((m) => ({ Component: m.default })),
+        element: <ProtectedRoute />,
+        children: [
+          {
+            index: true,
+            lazy: () => import('../pages/Dashboard').then((m) => ({ Component: m.default })),
+          },
+          {
+            path: 'topics',
+            lazy: () => import('../pages/Topics').then((m) => ({ Component: m.default })),
+          },
+          {
+            path: 'topics/:topicId',
+            lazy: () => import('../pages/TopicDetail').then((m) => ({ Component: m.default })),
+          },
+          {
+            path: 'study/:topicId',
+            lazy: () => import('../pages/Study').then((m) => ({ Component: m.default })),
+          },
+          {
+            path: 'study/mixed',
+            lazy: () => import('../pages/MixedReview').then((m) => ({ Component: m.default })),
+          },
+          {
+            path: 'study/weak',
+            lazy: () => import('../pages/WeakCards').then((m) => ({ Component: m.default })),
+          },
+          {
+            path: 'study/due',
+            lazy: () => import('../pages/DueCards').then((m) => ({ Component: m.default })),
+          },
+          {
+            path: 'settings',
+            lazy: () => import('../pages/Settings').then((m) => ({ Component: m.default })),
+          },
+        ],
       },
     ],
   },
