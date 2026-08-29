@@ -1,0 +1,73 @@
+export interface Database {
+  public: {
+    Tables: {
+      topics: {
+        Row: {
+          id: string
+          user_id: string
+          name: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          name: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      flashcards: {
+        Row: {
+          id: string
+          user_id: string
+          topic_id: string
+          question: string
+          answer: string
+          correct_count: number
+          wrong_count: number
+          review_level: number
+          next_review_at: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          topic_id: string
+          question: string
+          answer: string
+          correct_count?: number
+          wrong_count?: number
+          review_level?: number
+          next_review_at?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          topic_id?: string
+          question?: string
+          answer?: string
+          correct_count?: number
+          wrong_count?: number
+          review_level?: number
+          next_review_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: Record<string, never>
+    Functions: Record<string, never>
+    Enums: Record<string, never>
+  }
+}

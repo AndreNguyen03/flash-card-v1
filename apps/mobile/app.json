@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "FlashLearn",
+    "slug": "flashlearn-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "flashlearn",
+    "userInterfaceStyle": "automatic",
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.flashlearn.mobile"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#ffffff"
+      },
+      "package": "com.flashlearn.mobile"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
