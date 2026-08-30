@@ -1,41 +1,144 @@
 import { useState } from 'react'
-import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native'
+import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router'
+import * as FileSystem from 'expo-file-system'
+import * as Sharing from 'expo-sharing'
+import * as DocumentPicker from 'expo-document-picker'
 import { authApi } from '../../src/features/auth/authApi'
+import { backupApi } from '../../src/api/backup'
+import { useAppStore } from '../../src/store'
+import { useColors } from '../../src/lib/colors'
+import type { BackupData } from '../../src/api/backup'
+import type { User } from '@flashlearn/shared-types'
 
 export default function Settings() {
   const router = useRouter()
-  const [loading, setLoading] = useState(false)
+  const user   = useAppStore((s: { user: User | null }) => s.user)
+  const c      = useColors()
+  const theme  = useAppStore((s) => s.theme)
+
+  const [signOutLoading, setSignOutLoading] = useState(false)
+  const [exporting, setExporting]           = useState(false)
+  const [importing, setImporting]           = useState(false)
+  const [msg, setMsg]                       = useState<{ ok: boolean; text: string } | null>(null)
 
   async function handleSignOut() {
-    setLoading(true)
-    try {
-      await authApi.signOut()
-      router.replace('/login')
-    } finally {
-      setLoading(false)
-    }
+    setSignOutLoading(true)
+    try { await authApi.signOut(); router.replace('/login') }
+    finally { setSignOutLoading(false) }
   }
 
-  return (
-    <View className="flex-1 p-6 bg-white dark:bg-gray-900">
-      <Text className="text-3xl font-bold text-gray-900 dark:text-white mb-8">Settings</Text>
+  async function handleExport() {
+    if (!user) return
+    setExporting(true); setMsg(null)
+    try {
+      const data = await backupApi.exportData(user.id)
+      const name = `flashlearn-backup-${new Date().toISOString().slice(0, 10)}.json`
+      const uri  = (FileSystem.documentDirectory ?? '') + name
+      await FileSystem.writeAsStringAsync(uri, JSON.stringify(data, null, 2), { encoding: FileSystem.EncodingType.UTF8 })
+      await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: 'Save Backup' })
+      setMsg({ ok: true, text: `Exported ${data.topics.length} topics and ${data.flashcards.length} cards.` })
+    } catch (err) { setMsg({ ok: false, text: err instanceof Error ? err.message : 'Export failed' }) }
+    finally { setExporting(false) }
+  }
 
-      <View className="border-t border-gray-200 dark:border-gray-700 pt-8">
-        <Text className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Account</Text>
+  async function handleImport() {
+    if (!user) return
+    setImporting(true); setMsg(null)
+    try {
+      const res = await DocumentPicker.getDocumentAsync({ type: ['application/json', '*/*'], copyToCacheDirectory: true })
+      if (res.canceled) return
+      const text = await FileSystem.readAsStringAsync(res.assets[0].uri, { encoding: FileSystem.EncodingType.UTF8 })
+      const data: BackupData = JSON.parse(text)
+      await backupApi.importData(user.id, data)
+      setMsg({ ok: true, text: `Restored ${data.topics.length} topics, ${data.flashcards.length} cards, and ${data.reviewLogs?.length ?? 0} review logs.` })
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('cancel')) return
+      setMsg({ ok: false, text: err instanceof Error ? err.message : 'Import failed' })
+    } finally { setImporting(false) }
+  }
+
+  const busy = signOutLoading || exporting || importing
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top']}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 24 + 16 }}>
+        <Text style={{ fontSize: 22, fontWeight: '700', color: c.t1, letterSpacing: -0.5, marginBottom: 24 }}>Settings</Text>
+
+      {/* Appearance — tự đổi, không theo hệ thống */}
+      <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 16, padding: 20, marginBottom: 12 }}>
+        <Text style={{ fontSize: 14, fontWeight: '600', color: c.t1, marginBottom: 4 }}>Appearance</Text>
+        <Text style={{ fontSize: 12, color: c.t2, lineHeight: 18, marginBottom: 12 }}>Chọn Dark / Light / System. Đổi token ở src/lib/colors.ts (D/L).</Text>
+        <View style={{ flexDirection:'row', gap:8 }}>
+          {(['dark','light','system'] as const).map((t) => {
+            const active = theme === t
+            const label = t==='dark' ? '🌙 Dark' : t==='light' ? '☀️ Light' : '📱 System'
+            return (
+              <TouchableOpacity
+                key={t}
+                onPress={() => useAppStore.getState().setTheme(t)}
+                style={{
+                  flex:1, paddingVertical:10, borderRadius:10, alignItems:'center',
+                  backgroundColor: active ? c.accent : c.elevated,
+                  borderWidth:1, borderColor: active ? c.accent : c.border,
+                }}
+              >
+                <Text style={{ fontSize:12, fontWeight:'600', color: active ? '#fff' : c.t1, textTransform:'capitalize' }}>{label}{active?' · ✓':''}</Text>
+              </TouchableOpacity>
+            )
+          })}
+        </View>
+      </View>
+
+      {/* Backup */}
+      <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 16, padding: 20, marginBottom: 12 }}>
+        <Text style={{ fontSize: 14, fontWeight: '600', color: c.t1, marginBottom: 4 }}>Backup & Restore</Text>
+        <Text style={{ fontSize: 12, color: c.t2, lineHeight: 18, marginBottom: 16 }}>
+          Export all topics, flashcards, and review history as JSON.
+        </Text>
+
+        {msg && (
+          <View style={{
+            padding: 12, borderRadius: 10, marginBottom: 14,
+            backgroundColor: msg.ok ? 'rgba(52,211,153,0.10)' : c.errorMuted,
+            borderWidth: 1,
+            borderColor: msg.ok ? 'rgba(52,211,153,0.25)' : c.error + '30',
+          }}>
+            <Text style={{ fontSize: 12, color: msg.ok ? c.success : c.error }}>{msg.text}</Text>
+          </View>
+        )}
+
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <TouchableOpacity
+            onPress={handleExport}
+            disabled={busy}
+            style={{ flex: 1, backgroundColor: c.accent, paddingVertical: 12, borderRadius: 10, alignItems: 'center', opacity: busy ? 0.5 : 1 }}
+          >
+            {exporting ? <ActivityIndicator color="#fff" size="small" /> : <Text style={{ color: '#fff', fontWeight: '600', fontSize: 13 }}>Export</Text>}
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handleImport}
+            disabled={busy}
+            style={{ flex: 1, backgroundColor: c.elevated, paddingVertical: 12, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: c.border, opacity: busy ? 0.5 : 1 }}
+          >
+            {importing ? <ActivityIndicator color={c.t2} size="small" /> : <Text style={{ color: c.t1, fontWeight: '600', fontSize: 13 }}>Import</Text>}
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Account */}
+      <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 16, padding: 20 }}>
+        <Text style={{ fontSize: 14, fontWeight: '600', color: c.t1, marginBottom: 16 }}>Account</Text>
         <TouchableOpacity
           onPress={handleSignOut}
-          disabled={loading}
-          className="px-4 py-3 bg-red-600 rounded-lg items-center"
-          style={{ opacity: loading ? 0.5 : 1 }}
+          disabled={busy}
+          style={{ backgroundColor: 'rgba(239,68,68,0.10)', paddingVertical: 12, borderRadius: 10, alignItems: 'center', opacity: busy ? 0.5 : 1 }}
         >
-          {loading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text className="text-white font-medium">Sign Out</Text>
-          )}
+          {signOutLoading ? <ActivityIndicator color={c.error} size="small" /> : <Text style={{ color: c.error, fontWeight: '600', fontSize: 13 }}>Sign out</Text>}
         </TouchableOpacity>
       </View>
-    </View>
+      </ScrollView>
+    </SafeAreaView>
   )
 }

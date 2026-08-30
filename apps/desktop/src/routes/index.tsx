@@ -42,6 +42,10 @@ export const routes: RouteObject[] = [
             path: 'settings',
             lazy: () => import('../pages/Settings').then((m) => ({ Component: m.default })),
           },
+          {
+            path: 'overlay',
+            lazy: () => import('../pages/Overlay').then((m) => ({ Component: m.default })),
+          },
         ],
       },
     ],

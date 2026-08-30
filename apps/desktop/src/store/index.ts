@@ -7,6 +7,7 @@ interface AppState {
   theme: 'light' | 'dark'
   topics: Topic[]
   topicsLoading: boolean
+  overlayMode: boolean
   setUser: (user: User | null) => void
   setSessionLoading: (loading: boolean) => void
   setTheme: (theme: 'light' | 'dark') => void
@@ -16,14 +17,20 @@ interface AppState {
   updateTopic: (topic: Topic) => void
   removeTopic: (id: string) => void
   clearTopics: () => void
+  setOverlayMode: (mode: boolean) => void
 }
+
+const prefersDark =
+  typeof window !== 'undefined' &&
+  window.matchMedia?.('(prefers-color-scheme: dark)').matches
 
 export const useAppStore = create<AppState>((set) => ({
   user: null,
   sessionLoading: true,
-  theme: 'dark',
+  theme: prefersDark ? 'dark' : 'light',
   topics: [],
   topicsLoading: false,
+  overlayMode: false,
   setUser: (user) => set({ user }),
   setSessionLoading: (loading) => set({ sessionLoading: loading }),
   setTheme: (theme) => set({ theme }),
@@ -39,4 +46,5 @@ export const useAppStore = create<AppState>((set) => ({
       topics: state.topics.filter((t) => t.id !== id),
     })),
   clearTopics: () => set({ topics: [] }),
+  setOverlayMode: (mode) => set({ overlayMode: mode }),
 }))

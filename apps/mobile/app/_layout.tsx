@@ -2,7 +2,8 @@ import '../global.css'
 import { useEffect } from 'react'
 import { Stack, useRouter, useSegments } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
-import { useColorScheme } from 'react-native'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { useColors, useIsDark } from '../src/lib/colors'
 import { supabase } from '../src/lib/supabase'
 import { useAppStore } from '../src/store'
 import { mapSupabaseUser } from '../src/features/auth/authApi'
@@ -29,7 +30,8 @@ function AuthGuard() {
 }
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme()
+  const c = useColors()
+  const isDark = useIsDark()
   const setUser = useAppStore((s) => s.setUser)
   const setSessionLoading = useAppStore((s) => s.setSessionLoading)
 
@@ -49,22 +51,33 @@ export default function RootLayout() {
   }, [])
 
   return (
-    <>
+    <SafeAreaProvider>
       <AuthGuard />
       <Stack
         screenOptions={{
           headerShown: false,
+          animation: 'slide_from_right',
+          animationDuration: 200,
+          presentation: 'card',
+          gestureEnabled: true,
+          fullScreenGestureEnabled: true,
+          detachInactiveScreens: false,
           contentStyle: {
-            backgroundColor: colorScheme === 'dark' ? '#111827' : '#ffffff',
+            backgroundColor: '#0F1115',
           },
+          cardStyle: { backgroundColor: '#0F1115' } as any,
+          cardOverlayEnabled: true,
         }}
       >
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="login" />
         <Stack.Screen name="topics/[topicId]" />
         <Stack.Screen name="study/[topicId]" />
+        <Stack.Screen name="study/due" />
+        <Stack.Screen name="study/mixed" />
+        <Stack.Screen name="study/weak" />
       </Stack>
-      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
-    </>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+    </SafeAreaProvider>
   )
 }

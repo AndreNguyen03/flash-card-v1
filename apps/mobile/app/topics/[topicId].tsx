@@ -1,240 +1,195 @@
 import { useCallback, useEffect, useState } from 'react'
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  TextInput,
-  Alert,
-  ActivityIndicator,
-  Modal,
-  ScrollView,
-} from 'react-native'
+import { View, Text, TouchableOpacity, TextInput, Alert, ActivityIndicator, Modal, FlatList } from 'react-native'
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Ionicons } from '@expo/vector-icons'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useAppStore } from '@/store'
 import { topicsApi } from '@/api/topics'
 import { flashcardsApi } from '@/api/flashcards'
+import { useRealtimeSync } from '@/hooks/useRealtimeSync'
+import { useColors } from '@/lib/colors'
 import type { Flashcard, User } from '@flashlearn/shared-types'
 
 export default function TopicDetail() {
   const { topicId } = useLocalSearchParams<{ topicId: string }>()
   const user = useAppStore((s: { user: User | null }) => s.user)
+  const c    = useColors()
+  const insets = useSafeAreaInsets()
 
   const [topicName, setTopicName] = useState('')
   const [flashcards, setFlashcards] = useState<Flashcard[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading]     = useState(true)
+  const [error, setError]         = useState<string | null>(null)
+  const [showCreate, setShowCreate] = useState(false)
+  const [editing, setEditing]     = useState<Flashcard | null>(null)
+  const [formQ, setFormQ]         = useState('')
+  const [formA, setFormA]         = useState('')
+  const [search, setSearch]       = useState('')
 
-  const [showCreateModal, setShowCreateModal] = useState(false)
-  const [editingCard, setEditingCard] = useState<Flashcard | null>(null)
-  const [formQuestion, setFormQuestion] = useState('')
-  const [formAnswer, setFormAnswer] = useState('')
-
-  const loadData = useCallback(async () => {
+  const load = useCallback(async () => {
     if (!user || !topicId) return
+    const isInitial = flashcards.length === 0 && !topicName
     try {
-      setLoading(true)
-      setError(null)
-      const [topic, cards] = await Promise.all([
-        topicsApi.getById(topicId),
-        flashcardsApi.getByTopic(topicId),
-      ])
-      setTopicName(topic?.name ?? '')
-      setFlashcards(cards)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load')
-    } finally {
-      setLoading(false)
-    }
-  }, [user, topicId])
+      if (isInitial) setLoading(true); setError(null)
+      const [topic, cards] = await Promise.all([topicsApi.getById(topicId), flashcardsApi.getByTopic(topicId)])
+      setTopicName(topic?.name ?? ''); setFlashcards(cards)
+    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to load') }
+    finally { if (isInitial) setLoading(false) }
+  }, [user, topicId, flashcards.length, topicName])
 
-  useEffect(() => {
-    loadData()
-  }, [loadData])
+  useEffect(() => { load() }, [load])
+  useRealtimeSync(user?.id, ['flashcards'], load)
 
   const handleCreate = async () => {
-    if (!user || !topicId || !formQuestion.trim() || !formAnswer.trim()) return
-    try {
-      await flashcardsApi.create(user.id, topicId, formQuestion.trim(), formAnswer.trim())
-      setFormQuestion('')
-      setFormAnswer('')
-      setShowCreateModal(false)
-      await loadData()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create flashcard')
-    }
+    if (!user || !topicId || !formQ.trim() || !formA.trim()) return
+    try { await flashcardsApi.create(user.id, topicId, formQ.trim(), formA.trim()); setFormQ(''); setFormA(''); setShowCreate(false); await load() }
+    catch (err) { setError(err instanceof Error ? err.message : 'Failed to create') }
   }
-
   const handleUpdate = async () => {
-    if (!editingCard || !formQuestion.trim() || !formAnswer.trim()) return
-    try {
-      await flashcardsApi.update(editingCard.id, formQuestion.trim(), formAnswer.trim())
-      setEditingCard(null)
-      setFormQuestion('')
-      setFormAnswer('')
-      await loadData()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update flashcard')
-    }
+    if (!editing || !formQ.trim() || !formA.trim()) return
+    try { await flashcardsApi.update(editing.id, formQ.trim(), formA.trim()); setEditing(null); setFormQ(''); setFormA(''); await load() }
+    catch (err) { setError(err instanceof Error ? err.message : 'Failed to update') }
   }
-
   const handleDelete = (id: string) => {
-    Alert.alert('Delete Flashcard', 'Delete this card? This cannot be undone.', [
+    Alert.alert('Delete Card', 'Delete this flashcard? This cannot be undone.', [
       { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await flashcardsApi.delete(id)
-            await loadData()
-          } catch (err) {
-            setError(err instanceof Error ? err.message : 'Failed to delete flashcard')
-          }
-        },
-      },
+      { text: 'Delete', style: 'destructive', onPress: async () => {
+        try { await flashcardsApi.delete(id); await load() }
+        catch (err) { setError(err instanceof Error ? err.message : 'Failed to delete') }
+      }},
     ])
-  }
-
-  const openEdit = (card: Flashcard) => {
-    setEditingCard(card)
-    setFormQuestion(card.question)
-    setFormAnswer(card.answer)
-  }
-
-  const openCreate = () => {
-    setFormQuestion('')
-    setFormAnswer('')
-    setShowCreateModal(true)
   }
 
   if (!user) return null
 
+  const inputStyle = {
+    backgroundColor: c.elevated, borderColor: c.border, borderWidth: 1,
+    borderRadius: 10, padding: 12, color: c.t1, fontSize: 14,
+    textAlignVertical: 'top' as const,
+  }
+
   return (
-    <View className="flex-1 bg-white dark:bg-gray-900">
-      {/* Header */}
-      <View className="p-4 border-b border-gray-200 dark:border-gray-700">
-        <TouchableOpacity onPress={() => router.back()} className="mb-2">
-          <Text className="text-sm text-gray-500 dark:text-gray-400">← Topics</Text>
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top']}>
+      {/* Header — gọn, không nút trên đầu */}
+      <View style={{ padding: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: c.border, flexDirection:'row', alignItems:'center', gap:12 }}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={{
+            width: 40, height: 40, borderRadius: 12,
+            backgroundColor: c.surface, borderWidth:1, borderColor:c.border,
+            alignItems:'center', justifyContent:'center',
+          }}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <Ionicons name="chevron-back" size={20} color={c.t1} />
         </TouchableOpacity>
-        <View className="flex-row justify-between items-center">
-          <View>
-            <Text className="text-2xl font-bold text-gray-900 dark:text-white">
-              {topicName || '…'}
-            </Text>
-            {!loading && (
-              <Text className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                {flashcards.length} {flashcards.length === 1 ? 'card' : 'cards'}
-              </Text>
-            )}
+        <View style={{ flex: 1, flexDirection:'row', gap:10, alignItems:'center' }}>
+          <View style={{ width:36, height:36, borderRadius:10, backgroundColor: c.accent+'14', alignItems:'center', justifyContent:'center', borderWidth:1, borderColor:c.accent+'1A' }}>
+            <Ionicons name="folder-open" size={16} color={c.accent} />
           </View>
-          <View className="flex-row gap-2">
-            {flashcards.length > 0 && (
-              <TouchableOpacity
-                onPress={() => router.push(`/study/${topicId}`)}
-                className="px-4 py-2 bg-green-600 rounded-lg"
-              >
-                <Text className="text-white font-medium">Study</Text>
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity onPress={openCreate} className="px-4 py-2 bg-blue-600 rounded-lg">
-              <Text className="text-white font-medium">Add Card</Text>
-            </TouchableOpacity>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 17, fontWeight: '700', color: c.t1, letterSpacing: -0.3 }} numberOfLines={1}>{topicName || '…'}</Text>
+            {!loading && <Text style={{ fontSize: 12, color: c.t3, marginTop: 1 }}>{flashcards.length} {flashcards.length === 1 ? 'card' : 'cards'}</Text>}
           </View>
         </View>
       </View>
 
       {error && (
-        <View className="m-4 p-3 bg-red-100 dark:bg-red-900/30 border border-red-300 dark:border-red-700 rounded-lg">
-          <Text className="text-red-700 dark:text-red-300">{error}</Text>
+        <View style={{ margin: 16, padding: 12, backgroundColor: c.errorMuted, borderRadius: 10 }}>
+          <Text style={{ color: c.error, fontSize: 13 }}>{error}</Text>
+        </View>
+      )}
+
+      {flashcards.length > 3 && (
+        <View style={{ marginHorizontal: 16, marginBottom: 8, flexDirection:'row', alignItems:'center', gap:8, backgroundColor: c.surface, borderWidth:1, borderColor:c.border, borderRadius:10, paddingHorizontal:10, paddingVertical:8 }}>
+          <Ionicons name="search" size={14} color={c.t3} />
+          <TextInput value={search} onChangeText={setSearch} placeholder="Search cards…" placeholderTextColor={c.t3} style={{ flex:1, color: c.t1, fontSize:13, padding:0 }} />
+          {search.length > 0 && (
+            <TouchableOpacity onPress={() => setSearch('')} hitSlop={{ top:8, bottom:8, left:8, right:8 }}>
+              <Ionicons name="close-circle" size={16} color={c.t3} />
+            </TouchableOpacity>
+          )}
         </View>
       )}
 
       {loading ? (
-        <View className="flex-1 justify-center items-center">
-          <ActivityIndicator size="large" color="#2563EB" />
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <ActivityIndicator size="large" color={c.accent} />
         </View>
       ) : flashcards.length === 0 ? (
-        <View className="flex-1 justify-center items-center px-4">
-          <Text className="text-gray-500 dark:text-gray-400 text-center">
-            No flashcards yet. Tap "Add Card" to create your first card!
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 }}>
+          <View style={{ width:64, height:64, borderRadius:16, backgroundColor: c.elevated, borderWidth:1, borderColor:c.border, alignItems:'center', justifyContent:'center', marginBottom:12 }}>
+            <Ionicons name="documents-outline" size={28} color={c.t3} />
+          </View>
+          <Text style={{ color: c.t2, fontSize: 14, textAlign: 'center' }}>
+            No cards yet. Tap + to create your first card.
           </Text>
         </View>
-      ) : (
-        <ScrollView className="flex-1 p-4">
-          {flashcards.map((card) => (
-            <View
-              key={card.id}
-              className="p-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 mb-3"
-            >
-              <Text className="font-medium text-gray-900 dark:text-white mb-2">
-                {card.question}
-              </Text>
-              <Text className="text-sm text-gray-500 dark:text-gray-400 border-t border-gray-100 dark:border-gray-700 pt-2 mb-3">
-                {card.answer}
-              </Text>
-              <View className="flex-row justify-end gap-2">
-                <TouchableOpacity onPress={() => openEdit(card)} className="px-3 py-1">
-                  <Text className="text-sm text-blue-600 dark:text-blue-400">Edit</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => handleDelete(card.id)} className="px-3 py-1">
-                  <Text className="text-sm text-red-600 dark:text-red-400">Delete</Text>
-                </TouchableOpacity>
+      ) : (() => {
+        const filtered = flashcards.filter(c => !search || c.question.toLowerCase().includes(search.toLowerCase()) || c.answer.toLowerCase().includes(search.toLowerCase()))
+        if (filtered.length === 0) return (
+          <View style={{ flex:1, justifyContent:'center', alignItems:'center', padding:32 }}>
+            <Ionicons name="search-outline" size={28} color={c.t3} style={{ marginBottom:10 }} />
+            <Text style={{ color: c.t1, fontWeight:'600', fontSize:14 }}>No cards found</Text>
+            <Text style={{ color: c.t3, fontSize:12, marginTop:4 }}>No card matches “{search}”</Text>
+          </View>
+        )
+        return (
+        <FlatList
+          data={filtered}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={{ padding: 16, paddingBottom: 96 + insets.bottom }}
+          renderItem={({ item: card, index }) => (
+            <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 16, padding: 18, marginBottom: 12 }}>
+              <View style={{ flexDirection:'row', justifyContent:'space-between', alignItems:'center', marginBottom: 12 }}>
+                <View style={{ paddingHorizontal:8, paddingVertical:3, borderRadius:20, backgroundColor: c.elevated, borderWidth:1, borderColor:c.border }}>
+                  <Text style={{ fontSize:10, fontWeight:'700', color:c.t3, letterSpacing:1 }}>#{String(index+1).padStart(2,'0')}</Text>
+                </View>
+                <View style={{ flexDirection:'row', gap:8 }}>
+                  <TouchableOpacity onPress={() => { setEditing(card); setFormQ(card.question); setFormA(card.answer) }} hitSlop={{ top:8, bottom:8, left:8, right:8 }} style={{ width:32, height:32, borderRadius:9, backgroundColor: c.elevated, borderWidth:1, borderColor:c.border, alignItems:'center', justifyContent:'center' }}>
+                    <Ionicons name="pencil" size={13} color={c.t2} />
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => handleDelete(card.id)} hitSlop={{ top:8, bottom:8, left:8, right:8 }} style={{ width:32, height:32, borderRadius:9, backgroundColor: c.surface, borderWidth:1, borderColor:c.border, alignItems:'center', justifyContent:'center' }}>
+                    <Ionicons name="trash-outline" size={13} color={c.error} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+          <View style={{ alignItems:'center', gap:10, paddingVertical: 4 }}>
+                <View style={{ alignItems:'center', gap:6 }}>
+                  <Text style={{ fontSize:10, fontWeight:'700', color:c.accent, letterSpacing:1.2, textTransform:'uppercase' }}>Question</Text>
+                  <Text style={{ fontSize:15, fontWeight:'600', color:c.t1, textAlign:'center', lineHeight:22 }}>{card.question}</Text>
+                </View>
+                <View style={{ width:28, height:1, backgroundColor:c.border, marginVertical:2 }} />
+                <View style={{ alignItems:'center', gap:6 }}>
+                  <Text style={{ fontSize:10, fontWeight:'700', color:c.t3, letterSpacing:1.2, textTransform:'uppercase' }}>Answer</Text>
+                  <Text style={{ fontSize:13, color:c.t2, textAlign:'center', lineHeight:20 }}>{card.answer}</Text>
+                </View>
               </View>
             </View>
-          ))}
-        </ScrollView>
-      )}
+          )}
+        />
+        )})()
+      }
 
       {/* Create modal */}
-      <Modal
-        visible={showCreateModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowCreateModal(false)}
-      >
-        <View className="flex-1 bg-black/50 justify-center items-center p-4">
-          <View className="bg-white dark:bg-gray-800 rounded-lg p-6 w-full">
-            <Text className="text-xl font-bold mb-4 text-gray-900 dark:text-white">
-              Add Flashcard
-            </Text>
-            <Text className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Question
-            </Text>
-            <TextInput
-              value={formQuestion}
-              onChangeText={setFormQuestion}
-              placeholder="Enter question"
-              placeholderTextColor="#9CA3AF"
-              multiline
-              numberOfLines={3}
-              className="border border-gray-300 dark:border-gray-600 rounded-lg p-3 bg-white dark:bg-gray-700 text-gray-900 dark:text-white mb-4"
-              style={{ textAlignVertical: 'top', minHeight: 80 }}
-              autoFocus
-            />
-            <Text className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Answer
-            </Text>
-            <TextInput
-              value={formAnswer}
-              onChangeText={setFormAnswer}
-              placeholder="Enter answer"
-              placeholderTextColor="#9CA3AF"
-              multiline
-              numberOfLines={3}
-              className="border border-gray-300 dark:border-gray-600 rounded-lg p-3 bg-white dark:bg-gray-700 text-gray-900 dark:text-white mb-4"
-              style={{ textAlignVertical: 'top', minHeight: 80 }}
-            />
-            <View className="flex-row justify-end gap-2">
-              <TouchableOpacity onPress={() => setShowCreateModal(false)} className="px-4 py-2">
-                <Text className="text-gray-600 dark:text-gray-300">Cancel</Text>
+      <Modal visible={showCreate} transparent animationType="fade" onRequestClose={() => setShowCreate(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+          <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 20, padding: 24, width: '100%' }}>
+            <Text style={{ fontSize: 16, fontWeight: '600', color: c.t1, marginBottom: 16 }}>Add Flashcard</Text>
+            <Text style={{ fontSize: 12, color: c.t2, marginBottom: 6 }}>Question</Text>
+            <TextInput value={formQ} onChangeText={setFormQ} placeholder="What is…" placeholderTextColor={c.t3} multiline numberOfLines={3} style={[inputStyle, { minHeight: 76, marginBottom: 12 }]} autoFocus />
+            <Text style={{ fontSize: 12, color: c.t2, marginBottom: 6 }}>Answer</Text>
+            <TextInput value={formA} onChangeText={setFormA} placeholder="The answer is…" placeholderTextColor={c.t3} multiline numberOfLines={3} style={[inputStyle, { minHeight: 76, marginBottom: 16 }]} />
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+              <TouchableOpacity onPress={() => setShowCreate(false)} style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
+                <Text style={{ color: c.t2, fontSize: 14 }}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleCreate}
-                disabled={!formQuestion.trim() || !formAnswer.trim()}
-                className="px-4 py-2 bg-blue-600 rounded-lg"
-                style={{ opacity: !formQuestion.trim() || !formAnswer.trim() ? 0.5 : 1 }}
+                disabled={!formQ.trim() || !formA.trim()}
+                style={{ backgroundColor: c.accent, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10, opacity: !formQ.trim() || !formA.trim() ? 0.4 : 1 }}
               >
-                <Text className="text-white font-medium">Add</Text>
+                <Text style={{ color: '#fff', fontWeight: '600', fontSize: 14 }}>Add Card</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -242,58 +197,79 @@ export default function TopicDetail() {
       </Modal>
 
       {/* Edit modal */}
-      <Modal
-        visible={!!editingCard}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setEditingCard(null)}
-      >
-        <View className="flex-1 bg-black/50 justify-center items-center p-4">
-          <View className="bg-white dark:bg-gray-800 rounded-lg p-6 w-full">
-            <Text className="text-xl font-bold mb-4 text-gray-900 dark:text-white">
-              Edit Flashcard
-            </Text>
-            <Text className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Question
-            </Text>
-            <TextInput
-              value={formQuestion}
-              onChangeText={setFormQuestion}
-              placeholderTextColor="#9CA3AF"
-              multiline
-              numberOfLines={3}
-              className="border border-gray-300 dark:border-gray-600 rounded-lg p-3 bg-white dark:bg-gray-700 text-gray-900 dark:text-white mb-4"
-              style={{ textAlignVertical: 'top', minHeight: 80 }}
-              autoFocus
-            />
-            <Text className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Answer
-            </Text>
-            <TextInput
-              value={formAnswer}
-              onChangeText={setFormAnswer}
-              placeholderTextColor="#9CA3AF"
-              multiline
-              numberOfLines={3}
-              className="border border-gray-300 dark:border-gray-600 rounded-lg p-3 bg-white dark:bg-gray-700 text-gray-900 dark:text-white mb-4"
-              style={{ textAlignVertical: 'top', minHeight: 80 }}
-            />
-            <View className="flex-row justify-end gap-2">
-              <TouchableOpacity onPress={() => setEditingCard(null)} className="px-4 py-2">
-                <Text className="text-gray-600 dark:text-gray-300">Cancel</Text>
+      <Modal visible={!!editing} transparent animationType="fade" onRequestClose={() => setEditing(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+          <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 20, padding: 24, width: '100%' }}>
+            <Text style={{ fontSize: 16, fontWeight: '600', color: c.t1, marginBottom: 16 }}>Edit Flashcard</Text>
+            <Text style={{ fontSize: 12, color: c.t2, marginBottom: 6 }}>Question</Text>
+            <TextInput value={formQ} onChangeText={setFormQ} placeholderTextColor={c.t3} multiline numberOfLines={3} style={[inputStyle, { minHeight: 76, marginBottom: 12 }]} autoFocus />
+            <Text style={{ fontSize: 12, color: c.t2, marginBottom: 6 }}>Answer</Text>
+            <TextInput value={formA} onChangeText={setFormA} placeholderTextColor={c.t3} multiline numberOfLines={3} style={[inputStyle, { minHeight: 76, marginBottom: 16 }]} />
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+              <TouchableOpacity onPress={() => setEditing(null)} style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
+                <Text style={{ color: c.t2, fontSize: 14 }}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleUpdate}
-                disabled={!formQuestion.trim() || !formAnswer.trim()}
-                className="px-4 py-2 bg-blue-600 rounded-lg"
-                style={{ opacity: !formQuestion.trim() || !formAnswer.trim() ? 0.5 : 1 }}
+                disabled={!formQ.trim() || !formA.trim()}
+                style={{ backgroundColor: c.accent, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10, opacity: !formQ.trim() || !formA.trim() ? 0.4 : 1 }}
               >
-                <Text className="text-white font-medium">Save</Text>
+                <Text style={{ color: '#fff', fontWeight: '600', fontSize: 14 }}>Save</Text>
               </TouchableOpacity>
             </View>
           </View>
         </View>
       </Modal>
-    </View>
+
+      {/* Bottom bar — thumb zone: Back + Study + Add */}
+      <View
+        style={{
+          position: 'absolute',
+          left: 0, right: 0,
+          bottom: 0,
+          padding: 16,
+          paddingBottom: 16 + insets.bottom,
+          backgroundColor: c.surface,
+          borderTopWidth: 1, borderTopColor: c.border,
+          flexDirection: 'row', alignItems: 'center', gap: 12,
+        }}
+      >
+        {/* Study — primary, rộng, dễ bấm bằng ngón cái */}
+        <TouchableOpacity
+          onPress={() => flashcards.length > 0 && router.push(`/study/${topicId}`)}
+          disabled={flashcards.length === 0}
+          activeOpacity={0.85}
+          style={{
+            flex: 1,
+            backgroundColor: flashcards.length > 0 ? c.accent : c.elevated,
+            borderWidth: 1, borderColor: flashcards.length > 0 ? c.accent : c.border,
+            height: 48, borderRadius: 12,
+            flexDirection:'row', alignItems:'center', justifyContent:'center', gap:8,
+            opacity: flashcards.length > 0 ? 1 : 0.5,
+          }}
+        >
+          <Ionicons name="play" size={16} color={flashcards.length > 0 ? '#fff' : c.t3} />
+          <Text style={{ color: flashcards.length > 0 ? '#fff' : c.t3, fontWeight:'700', fontSize:14 }}>Study {flashcards.length > 0 ? `· ${flashcards.length}` : ''}</Text>
+        </TouchableOpacity>
+
+        {/* Add — nổi hơn, không mờ */}
+        <TouchableOpacity
+          onPress={() => { setFormQ(''); setFormA(''); setShowCreate(true) }}
+          activeOpacity={0.85}
+          style={{
+            width: 48, height: 48, borderRadius: 12,
+            backgroundColor: flashcards.length === 0 ? c.accent : c.accentMuted,
+            borderWidth:1, borderColor: flashcards.length === 0 ? c.accent : c.accent+'22',
+            alignItems:'center', justifyContent:'center',
+            shadowColor: flashcards.length === 0 ? c.accent : 'transparent',
+            shadowOpacity: flashcards.length === 0 ? 0.25 : 0,
+            shadowRadius: 8,
+            elevation: flashcards.length === 0 ? 4 : 0,
+          }}
+        >
+          <Ionicons name="add" size={22} color={flashcards.length === 0 ? '#fff' : c.accent} />
+        </TouchableOpacity>
+      </View>
+    </SafeAreaView>
   )
 }
