@@ -1,306 +1,325 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Layers, Play, Plus, Search, X } from 'lucide-react'
 import { useAppStore } from '../store'
 import { flashcardsApi } from '../api/flashcards'
 import { topicsApi } from '../api/topics'
+import { useRealtimeSync } from '../hooks/useRealtimeSync'
 import type { Flashcard } from '@flashlearn/shared-types'
+
+const inputStyle = {
+  background: 'rgb(var(--fl-elev))',
+  borderColor: 'rgb(var(--fl-border) / 0.08)',
+  color: 'rgb(var(--fl-t1))',
+}
+
+function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div
+      className="fixed inset-0 flex items-center justify-center z-50 p-4"
+      style={{ background: 'rgba(0,0,0,0.5)' }}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        className="w-full max-w-lg rounded-2xl border p-7 animate-fade-in"
+        style={{
+          background: 'rgb(var(--fl-surface))',
+          borderColor: 'rgb(var(--fl-border) / 0.1)',
+          boxShadow: '0 24px 64px rgba(0,0,0,0.4)',
+        }}
+      >
+        <h2 className="text-base font-semibold mb-5" style={{ color: 'rgb(var(--fl-t1))' }}>{title}</h2>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function TA({ label, value, onChange, placeholder, autoFocus }: {
+  label: string; value: string; onChange: (v: string) => void
+  placeholder?: string; autoFocus?: boolean
+}) {
+  return (
+    <div>
+      <label className="block text-xs font-medium mb-1.5" style={{ color: 'rgb(var(--fl-t2))' }}>{label}</label>
+      <textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        rows={3}
+        autoFocus={autoFocus}
+        className="w-full px-3 py-2.5 text-sm rounded-xl border resize-none transition-all duration-100"
+        style={inputStyle}
+        onFocus={(e) => { e.target.style.borderColor = 'rgb(var(--fl-accent) / 0.45)' }}
+        onBlur={(e) => { e.target.style.borderColor = 'rgb(var(--fl-border) / 0.08)' }}
+      />
+    </div>
+  )
+}
 
 export default function TopicDetail() {
   const { topicId } = useParams<{ topicId: string }>()
-  const navigate = useNavigate()
-  const user = useAppStore((s) => s.user)
+  const navigate    = useNavigate()
+  const user        = useAppStore((s) => s.user)
 
-  const [topicName, setTopicName] = useState('')
-  const [flashcards, setFlashcards] = useState<Flashcard[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [topicName, setTopicName]     = useState('')
+  const [flashcards, setFlashcards]   = useState<Flashcard[]>([])
+  const [loading, setLoading]         = useState(true)
+  const [error, setError]             = useState<string | null>(null)
+  const [showCreate, setShowCreate]   = useState(false)
+  const [editing, setEditing]         = useState<Flashcard | null>(null)
+  const [deleting, setDeleting]       = useState<Flashcard | null>(null)
+  const [formQ, setFormQ]             = useState('')
+  const [formA, setFormA]             = useState('')
+  const [search, setSearch]           = useState('')
 
-  const [showCreateModal, setShowCreateModal] = useState(false)
-  const [editingCard, setEditingCard] = useState<Flashcard | null>(null)
-  const [deletingCard, setDeletingCard] = useState<Flashcard | null>(null)
-  const [formQuestion, setFormQuestion] = useState('')
-  const [formAnswer, setFormAnswer] = useState('')
-
-  const loadData = useCallback(async () => {
+  const load = useCallback(async () => {
     if (!user || !topicId) return
+    const isInitial = flashcards.length === 0 && !topicName
     try {
-      setLoading(true)
-      setError(null)
+      if (isInitial) setLoading(true); setError(null)
       const [topic, cards] = await Promise.all([
         topicsApi.getById(topicId),
         flashcardsApi.getByTopic(topicId),
       ])
       setTopicName(topic?.name ?? '')
       setFlashcards(cards)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load')
-    } finally {
-      setLoading(false)
-    }
-  }, [user, topicId])
+    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to load') }
+    finally { if (isInitial) setLoading(false) }
+  }, [user, topicId, flashcards.length, topicName])
 
-  useEffect(() => {
-    loadData()
-  }, [loadData])
+  useEffect(() => { load() }, [load])
+  useRealtimeSync(user?.id, ['flashcards'], load)
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!user || !topicId || !formQuestion.trim() || !formAnswer.trim()) return
+    if (!user || !topicId || !formQ.trim() || !formA.trim()) return
     try {
-      await flashcardsApi.create(user.id, topicId, formQuestion.trim(), formAnswer.trim())
-      setFormQuestion('')
-      setFormAnswer('')
-      setShowCreateModal(false)
-      await loadData()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create flashcard')
-    }
+      await flashcardsApi.create(user.id, topicId, formQ.trim(), formA.trim())
+      setFormQ(''); setFormA(''); setShowCreate(false); await load()
+    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to create') }
   }
-
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!editingCard || !formQuestion.trim() || !formAnswer.trim()) return
+    if (!editing || !formQ.trim() || !formA.trim()) return
     try {
-      await flashcardsApi.update(editingCard.id, formQuestion.trim(), formAnswer.trim())
-      setEditingCard(null)
-      setFormQuestion('')
-      setFormAnswer('')
-      await loadData()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update flashcard')
-    }
+      await flashcardsApi.update(editing.id, formQ.trim(), formA.trim())
+      setEditing(null); setFormQ(''); setFormA(''); await load()
+    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to update') }
   }
-
   const handleDelete = async () => {
-    if (!deletingCard) return
-    try {
-      await flashcardsApi.delete(deletingCard.id)
-      setDeletingCard(null)
-      await loadData()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete flashcard')
-      setDeletingCard(null)
-    }
-  }
-
-  const openEdit = (card: Flashcard) => {
-    setEditingCard(card)
-    setFormQuestion(card.question)
-    setFormAnswer(card.answer)
-  }
-
-  const openCreate = () => {
-    setFormQuestion('')
-    setFormAnswer('')
-    setShowCreateModal(true)
+    if (!deleting) return
+    try { await flashcardsApi.delete(deleting.id); setDeleting(null); await load() }
+    catch (err) { setError(err instanceof Error ? err.message : 'Failed to delete'); setDeleting(null) }
   }
 
   if (!user) return null
 
   return (
-    <div className="p-6 max-w-3xl mx-auto">
-      <div className="mb-4">
+    <div className="w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto p-6 md:p-8 lg:p-10">
+      <div className="mb-6">
         <Link
           to="/topics"
-          className="text-sm text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border transition-all duration-100"
+          style={{ color: 'rgb(var(--fl-t2))', background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.08)' }}
+          onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'rgb(var(--fl-elev))' }}
+          onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'rgb(var(--fl-surface))' }}
         >
           ← Topics
         </Link>
       </div>
 
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex justify-between items-start gap-4 mb-8">
         <div>
-          <h1 className="text-3xl font-bold">{topicName || '…'}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight" style={{ color: 'rgb(var(--fl-t1))' }}>
+            {topicName || '…'}
+          </h1>
           {!loading && (
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-              {flashcards.length} {flashcards.length === 1 ? 'card' : 'cards'}
+            <p className="text-sm mt-1" style={{ color: 'rgb(var(--fl-t2))' }}>
+              {flashcards.length} {flashcards.length === 1 ? 'card' : 'cards'} · {topicName ? 'inside' : ''} {topicName}
             </p>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5 shrink-0">
           {flashcards.length > 0 && (
             <button
               onClick={() => navigate(`/study/${topicId}`)}
-              className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-all duration-100 shadow-sm hover:brightness-110"
+              style={{ background: 'rgb(var(--fl-accent))', boxShadow: '0 2px 10px rgba(99,102,241,0.30)' }}
             >
-              Study
+              <Play className="w-4 h-4 fill-white" /> Study
             </button>
           )}
           <button
-            onClick={openCreate}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+            onClick={() => { setFormQ(''); setFormA(''); setShowCreate(true) }}
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-all duration-100 shadow-sm hover:brightness-110"
+            style={{ background: flashcards.length === 0 ? 'rgb(var(--fl-accent))' : 'rgb(var(--fl-surface))', color: flashcards.length === 0 ? '#fff' : 'rgb(var(--fl-t1))', border: flashcards.length === 0 ? '1px solid transparent' : '1px solid rgb(var(--fl-border) / 0.08)', boxShadow: flashcards.length === 0 ? '0 2px 10px rgba(99,102,241,0.30)' : '0 1px 2px rgba(0,0,0,0.06)' }}
           >
-            Add Card
+            <Plus className="w-4 h-4" /> Add Card
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="mb-4 p-4 bg-red-100 text-red-700 rounded-lg" role="alert">
+        <div className="mb-5 px-4 py-3 rounded-xl text-sm border" style={{ background: 'rgba(239,68,68,0.07)', borderColor: 'rgba(239,68,68,0.15)', color: '#F87171' }}>
           {error}
         </div>
       )}
 
+      {/* Search flashcards — lọc theo Q/A */}
+      {flashcards.length > 3 && (
+        <div className="relative max-w-md mb-5">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: 'rgb(var(--fl-t3))' }} />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search cards…"
+            className="w-full pl-9 pr-9 py-2.5 text-sm rounded-xl border transition-all duration-100"
+            style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.08)', color: 'rgb(var(--fl-t1))' }}
+            onFocus={(e) => { e.target.style.borderColor = 'rgb(var(--fl-accent) / 0.30)'; e.target.style.background = 'rgb(var(--fl-elev))' }}
+            onBlur={(e) => { e.target.style.borderColor = 'rgb(var(--fl-border) / 0.08)'; e.target.style.background = 'rgb(var(--fl-surface))' }}
+          />
+          {search && (
+            <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full" style={{ background: 'rgb(var(--fl-elev))' }}>
+              <X className="w-3.5 h-3.5" style={{ color: 'rgb(var(--fl-t2))' }} />
+            </button>
+          )}
+        </div>
+      )}
+
       {loading ? (
-        <div className="text-center py-8">Loading...</div>
-      ) : flashcards.length === 0 ? (
-        <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-          No flashcards yet. Add your first card!
-        </div>
-      ) : (
-        <ul className="space-y-3">
-          {flashcards.map((card) => (
-            <li
-              key={card.id}
-              className="p-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700"
-            >
-              <div className="flex justify-between items-start gap-4">
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium text-gray-900 dark:text-white whitespace-pre-wrap">
-                    {card.question}
-                  </p>
-                  <p className="mt-2 text-sm text-gray-500 dark:text-gray-400 whitespace-pre-wrap border-t border-gray-100 dark:border-gray-700 pt-2">
-                    {card.answer}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    onClick={() => openEdit(card)}
-                    className="px-3 py-1 text-sm text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => setDeletingCard(card)}
-                    className="px-3 py-1 text-sm text-red-600 hover:text-red-700 dark:hover:text-red-400"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            </li>
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-24 rounded-xl animate-pulse" style={{ background: 'rgb(var(--fl-surface))' }} />
           ))}
-        </ul>
-      )}
-
-      {/* Create modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white dark:bg-gray-800 rounded-lg p-6 w-full max-w-lg">
-            <h2 className="text-xl font-bold mb-4">Add Flashcard</h2>
-            <form onSubmit={handleCreate}>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Question
-              </label>
-              <textarea
-                value={formQuestion}
-                onChange={(e) => setFormQuestion(e.target.value)}
-                placeholder="Enter question"
-                rows={3}
-                className="w-full p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white mb-4 resize-none"
-                autoFocus
-              />
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Answer
-              </label>
-              <textarea
-                value={formAnswer}
-                onChange={(e) => setFormAnswer(e.target.value)}
-                placeholder="Enter answer"
-                rows={3}
-                className="w-full p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white mb-4 resize-none"
-              />
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="px-4 py-2 text-gray-600 dark:text-gray-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={!formQuestion.trim() || !formAnswer.trim()}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
-                >
-                  Add
-                </button>
-              </div>
-            </form>
-          </div>
         </div>
-      )}
-
-      {/* Edit modal */}
-      {editingCard && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white dark:bg-gray-800 rounded-lg p-6 w-full max-w-lg">
-            <h2 className="text-xl font-bold mb-4">Edit Flashcard</h2>
-            <form onSubmit={handleUpdate}>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Question
-              </label>
-              <textarea
-                value={formQuestion}
-                onChange={(e) => setFormQuestion(e.target.value)}
-                rows={3}
-                className="w-full p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white mb-4 resize-none"
-                autoFocus
-              />
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Answer
-              </label>
-              <textarea
-                value={formAnswer}
-                onChange={(e) => setFormAnswer(e.target.value)}
-                rows={3}
-                className="w-full p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white mb-4 resize-none"
-              />
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingCard(null)}
-                  className="px-4 py-2 text-gray-600 dark:text-gray-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={!formQuestion.trim() || !formAnswer.trim()}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
-                >
-                  Save
-                </button>
-              </div>
-            </form>
+      ) : flashcards.length === 0 ? (
+        <div className="flex flex-col items-center justify-center text-center py-16 px-8 rounded-2xl border min-h-[42vh]" style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.08)', borderStyle: 'dashed' }}>
+          <div className="w-20 h-20 rounded-2xl flex items-center justify-center mb-5" style={{ background: 'rgb(var(--fl-elev))', border: '1px solid rgb(var(--fl-border) / 0.08)' }}>
+            <Layers className="w-9 h-9" style={{ color: 'rgb(var(--fl-accent))' }} />
           </div>
+          <h3 className="text-base font-semibold mb-1.5" style={{ color: 'rgb(var(--fl-t1))' }}>No cards yet</h3>
+          <p className="text-sm mb-6 max-w-sm leading-relaxed" style={{ color: 'rgb(var(--fl-t2))' }}>This topic is empty. Add your first flashcard to start studying.</p>
+          <button onClick={() => { setFormQ(''); setFormA(''); setShowCreate(true) }} className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm hover:brightness-110" style={{ background: 'rgb(var(--fl-accent))', boxShadow: '0 2px 10px rgba(99,102,241,0.30)' }}>
+            <Plus className="w-4 h-4" /> Add your first card
+          </button>
         </div>
-      )}
+      ) : (() => {
+        const filtered = flashcards.filter(c => !search || c.question.toLowerCase().includes(search.toLowerCase()) || c.answer.toLowerCase().includes(search.toLowerCase()))
+        if (filtered.length === 0) return (
+          <div className="text-center py-12 rounded-xl border" style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.08)' }}>
+            <Search className="w-8 h-8 mx-auto mb-3" style={{ color: 'rgb(var(--fl-t3))' }} />
+            <p className="text-sm font-medium" style={{ color: 'rgb(var(--fl-t1))' }}>No cards found</p>
+            <p className="text-xs mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>No card matches “{search}”</p>
+          </div>
+        )
+        return (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {filtered.map((card, idx) => (
+            <div
+              key={card.id}
+              className="group relative flex flex-col rounded-2xl border p-6 transition-all duration-100"
+              style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.08)', boxShadow: '0 1px 3px rgba(0,0,0,0.06)' }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = 'rgb(var(--fl-border) / 0.14)'; (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 16px rgba(0,0,0,0.10)' }}
+              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = 'rgb(var(--fl-border) / 0.08)'; (e.currentTarget as HTMLElement).style.boxShadow = '0 1px 3px rgba(0,0,0,0.06)' }}
+            >
+              <div className="flex items-center justify-between mb-4">
+                <span className="text-[11px] font-semibold tracking-widest px-2 py-1 rounded-full" style={{ background: 'rgb(var(--fl-elev))', border: '1px solid rgb(var(--fl-border) / 0.06)', color: 'rgb(var(--fl-t3))' }}>#{String(idx + 1).padStart(2, '0')}</span>
+                <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-100">
+                  <button
+                    onClick={() => { setEditing(card); setFormQ(card.question); setFormA(card.answer) }}
+                    className="w-7 h-7 rounded-lg flex items-center justify-center transition-all duration-100"
+                    style={{ background: 'rgb(var(--fl-elev))', border: '1px solid rgb(var(--fl-border) / 0.08)', color: 'rgb(var(--fl-t2))' }}
+                    title="Edit"
+                  >
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>
+                  </button>
+                  <button
+                    onClick={() => setDeleting(card)}
+                    className="w-7 h-7 rounded-lg flex items-center justify-center transition-all duration-100"
+                    style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.12)', color: '#F87171' }}
+                    title="Delete"
+                  >
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div className="flex-1 flex flex-col justify-center gap-3 py-2">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.10em] mb-1.5" style={{ color: 'rgb(var(--fl-accent))' }}>Question</p>
+                  <p className="text-[15px] font-semibold leading-relaxed whitespace-pre-wrap" style={{ color: 'rgb(var(--fl-t1))' }}>{card.question}</p>
+                </div>
+                <div className="h-px my-1" style={{ background: 'rgb(var(--fl-border) / 0.06)' }} />
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.10em] mb-1.5" style={{ color: 'rgb(var(--fl-t3))' }}>Answer</p>
+                  <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: 'rgb(var(--fl-t2))' }}>{card.answer}</p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        )
+      })()
+      }
 
-      {/* Delete confirmation modal */}
-      {deletingCard && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white dark:bg-gray-800 rounded-lg p-6 w-full max-w-sm">
-            <h2 className="text-xl font-bold mb-2">Delete Flashcard</h2>
-            <p className="text-gray-600 dark:text-gray-300 mb-6">
-              Delete this card? This cannot be undone.
-            </p>
-            <div className="flex justify-end gap-2">
+      {showCreate && (
+        <Modal title="Add Flashcard" onClose={() => setShowCreate(false)}>
+          <form onSubmit={handleCreate} className="space-y-4">
+            <TA label="Question" value={formQ} onChange={setFormQ} placeholder="What is…" autoFocus />
+            <TA label="Answer" value={formA} onChange={setFormA} placeholder="The answer is…" />
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm rounded-lg" style={{ color: 'rgb(var(--fl-t2))' }}>Cancel</button>
               <button
-                onClick={() => setDeletingCard(null)}
-                className="px-4 py-2 text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-white"
+                type="submit"
+                disabled={!formQ.trim() || !formA.trim()}
+                className="px-4 py-2 text-sm rounded-lg font-medium text-white disabled:opacity-40"
+                style={{ background: 'rgb(var(--fl-accent))' }}
               >
-                Cancel
-              </button>
-              <button
-                onClick={handleDelete}
-                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
-              >
-                Delete
+                Add Card
               </button>
             </div>
+          </form>
+        </Modal>
+      )}
+
+      {editing && (
+        <Modal title="Edit Flashcard" onClose={() => setEditing(null)}>
+          <form onSubmit={handleUpdate} className="space-y-4">
+            <TA label="Question" value={formQ} onChange={setFormQ} autoFocus />
+            <TA label="Answer"   value={formA} onChange={setFormA} />
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setEditing(null)} className="px-4 py-2 text-sm rounded-lg" style={{ color: 'rgb(var(--fl-t2))' }}>Cancel</button>
+              <button
+                type="submit"
+                disabled={!formQ.trim() || !formA.trim()}
+                className="px-4 py-2 text-sm rounded-lg font-medium text-white disabled:opacity-40"
+                style={{ background: 'rgb(var(--fl-accent))' }}
+              >
+                Save
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {deleting && (
+        <Modal title="Delete Card" onClose={() => setDeleting(null)}>
+          <p className="text-sm mb-6 leading-relaxed" style={{ color: 'rgb(var(--fl-t2))' }}>
+            Delete this flashcard? This cannot be undone.
+          </p>
+          <div className="flex justify-end gap-2">
+            <button onClick={() => setDeleting(null)} className="px-4 py-2 text-sm rounded-lg" style={{ color: 'rgb(var(--fl-t2))' }}>Cancel</button>
+            <button
+              onClick={handleDelete}
+              className="px-4 py-2 text-sm rounded-lg font-medium"
+              style={{ background: 'rgba(239,68,68,0.12)', color: '#F87171' }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'rgba(239,68,68,0.18)' }}
+              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'rgba(239,68,68,0.12)' }}
+            >
+              Delete
+            </button>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )
