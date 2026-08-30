@@ -84,6 +84,19 @@ export const flashcardsApi = {
     const { error } = await supabase.from('flashcards').delete().eq('id', id)
     if (error) throw error
   },
+
+  async getCountsByTopics(topicIds: string[]): Promise<Record<string, number>> {
+    if (topicIds.length === 0) return {}
+    const { data, error } = await supabase
+      .from('flashcards')
+      .select('topic_id')
+      .in('topic_id', topicIds)
+    if (error) throw error
+    return (data ?? []).reduce<Record<string, number>>((acc, row) => {
+      acc[row.topic_id] = (acc[row.topic_id] ?? 0) + 1
+      return acc
+    }, {})
+  },
 }
 
 function mapFlashcard(row: {
