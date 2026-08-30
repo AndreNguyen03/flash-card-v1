@@ -8,6 +8,11 @@ const workspaceRoot = path.resolve(projectRoot, '../..')
 const config = getDefaultConfig(projectRoot)
 
 config.watchFolders = [workspaceRoot]
+config.resolver.blockList = [
+  // Rust build artifacts from the desktop Tauri app — Metro crashes trying
+  // to watch ephemeral temp files that disappear mid-scan.
+  new RegExp(`${workspaceRoot.replace(/\\/g, '\\\\')}[/\\\\]apps[/\\\\]desktop[/\\\\]src-tauri[/\\\\]target[/\\\\].*`),
+]
 config.resolver.nodeModulesPaths = [
   path.resolve(projectRoot, 'node_modules'),
   path.resolve(workspaceRoot, 'node_modules'),
