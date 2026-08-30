@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase'
-import { scheduleNextReview } from '@flashlearn/shared-utils'
+import { scheduleNextReview, isWeak } from '@flashlearn/shared-utils'
 import type { Flashcard, ReviewRating } from '@flashlearn/shared-types'
 
 export const flashcardsApi = {
@@ -77,12 +77,50 @@ export const flashcardsApi = {
       .single()
 
     if (error) throw error
+
+    try {
+      await supabase.from('review_logs').insert({
+        user_id: card.userId,
+        flashcard_id: card.id,
+        rating,
+      })
+    } catch { /* non-critical */ }
+
     return mapFlashcard(data)
   },
 
   async delete(id: string): Promise<void> {
     const { error } = await supabase.from('flashcards').delete().eq('id', id)
     if (error) throw error
+  },
+
+  async getWeak(userId: string): Promise<Flashcard[]> {
+    const { data, error } = await supabase
+      .from('flashcards')
+      .select('*')
+      .eq('user_id', userId)
+      .gt('wrong_count', 0)
+
+    if (error) throw error
+
+    return data
+      .map(mapFlashcard)
+      .filter((c) => isWeak(c.correctCount, c.wrongCount))
+      .sort((a, b) => {
+        const rateA = a.wrongCount / (a.correctCount + a.wrongCount)
+        const rateB = b.wrongCount / (b.correctCount + b.wrongCount)
+        return rateB - rateA
+      })
+  },
+
+  async getByTopics(topicIds: string[]): Promise<Flashcard[]> {
+    if (topicIds.length === 0) return []
+    const { data, error } = await supabase
+      .from('flashcards')
+      .select('*')
+      .in('topic_id', topicIds)
+    if (error) throw error
+    return data.map(mapFlashcard)
   },
 
   async getCountsByTopics(topicIds: string[]): Promise<Record<string, number>> {
