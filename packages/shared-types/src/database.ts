@@ -68,6 +68,30 @@ export interface Database {
         }
         Relationships: []
       }
+      review_logs: {
+        Row: {
+          id: string
+          user_id: string
+          flashcard_id: string
+          rating: string
+          reviewed_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          flashcard_id: string
+          rating: string
+          reviewed_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          flashcard_id?: string
+          rating?: string
+          reviewed_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: Record<string, never>
     Functions: Record<string, never>

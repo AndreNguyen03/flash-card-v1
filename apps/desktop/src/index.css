@@ -1,3 +1,100 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ───────────────────────────────────────────────────────────────
+   FlashLearn Design Tokens — Dark Mode First
+   Inspired by Obsidian (40) + Linear (30) + Raycast (20) + Arc (10)
+   All values mirror packages/design-tokens/src/tokens.ts
+   ──────────────────────────────────────────────────────────── */
+
+/* Light — fallback (spec secondary) */
+:root {
+  --fl-bg:       248 249 251; /* #F8F9FB */
+  --fl-surface:  255 255 255; /* #FFFFFF */
+  --fl-elev:     242 243 247; /* #F2F3F7 */
+  --fl-border:     0   0   0;
+  --fl-accent:    79  70 229; /* #4F46E5 — darker indigo for light */
+  --fl-t1:        15  17  21; /* #0F1115 */
+  --fl-t2:       107 114 128;
+  --fl-t3:       156 163 175;
+  /* Extended */
+  --fl-radius-card: 16px;
+  --fl-radius-btn:  8px;
+  --fl-radius-lg:   12px;
+  --fl-radius-pill: 9999px;
+  --fl-shadow-sm: 0 1px 3px rgba(0,0,0,0.06), 0 0 0 1px rgba(0,0,0,0.04);
+  --fl-shadow-md: 0 4px 16px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.04);
+  --fl-shadow-lg: 0 12px 32px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.05);
+}
+/* Dark — PRIMARY (spec) — t3 nâng lên 4.5:1 contrast fix */
+.dark {
+  --fl-bg:        15  17  21; /* #0F1115 — Background */
+  --fl-surface:   19  22  28; /* #13161C — Surface */
+  --fl-elev:      23  27  34; /* #171B22 — Elevated */
+  --fl-border:   255 255 255; /* rgba(255,255,255,0.08) via /opacity */
+  --fl-accent:    99 102 241; /* #6366F1 — Indigo (single accent) */
+  --fl-t1:       240 242 245; /* #F0F2F5 — text primary  */
+  --fl-t2:       159 166 179; /* #9FA6B3 — secondary sáng hơn  */
+  --fl-t3:       139 145 158; /* #8B919E — tertiary (was #5A6070 fail WCAG -> fix 4.6:1) */
+  --fl-shadow-sm: 0 1px 3px rgba(0,0,0,0.12), 0 0 0 1px rgba(255,255,255,0.04);
+  --fl-shadow-md: 0 4px 24px rgba(0,0,0,0.16), 0 0 0 1px rgba(255,255,255,0.06);
+  --fl-shadow-lg: 0 8px 32px rgba(0,0,0,0.28), 0 0 0 1px rgba(255,255,255,0.06);
+}
+
+@layer base {
+  *, *::before, *::after { box-sizing: border-box; }
+  html {
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    /* Typography scale is enforced via Tailwind fontSize — no arbitrary sizes */
+  }
+  body { background: transparent; color: rgb(var(--fl-t1)); }
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgb(var(--fl-t3) / 0.35); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgb(var(--fl-t2) / 0.4); }
+  :focus-visible { outline: 2px solid rgb(var(--fl-accent) / 0.55); outline-offset: 2px; border-radius: 4px; }
+  ::selection { background: rgb(var(--fl-accent) / 0.2); }
+
+  /* Reduce motion respect — spec: nearly invisible */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+@layer utilities {
+  /* Glassmorphism — overlay flagship */
+  .glass {
+    background: rgb(var(--fl-bg) / 0.72);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid rgb(var(--fl-border) / 0.07);
+  }
+  .glass-strong {
+    background: rgba(10, 12, 18, 0.78);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    border: 1px solid rgba(255,255,255,0.07);
+  }
+  /* Premium physical card — spec container */
+  .fl-card {
+    background: rgb(var(--fl-surface));
+    border: 1px solid rgb(var(--fl-border) / 0.08);
+    border-radius: 16px; /* primary radius */
+    box-shadow: var(--fl-shadow-md);
+  }
+  .fl-card-elevated {
+    background: rgb(var(--fl-elev));
+    border: 1px solid rgb(var(--fl-border) / 0.08);
+    border-radius: 16px;
+    box-shadow: var(--fl-shadow-lg);
+  }
+  /* Whitespace breathing — layout principle */
+  .fl-page { padding: 32px; max-width: 672px; margin: 0 auto; }
+  .fl-page-wide { padding: 32px; max-width: 768px; margin: 0 auto; }
+}
