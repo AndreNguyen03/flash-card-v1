@@ -124,20 +124,20 @@ pnpm install
 
 1. Go to [supabase.com](https://supabase.com) and create a new project.
 2. In your project dashboard: **Settings → API**
-3. Copy **Project URL** and **anon / public key**.
+3. Copy **Project URL** and **Publishable key**.
 
 ### 3. Configure environment variables
 
 **Desktop** — create `apps/desktop/.env`:
 ```env
 VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_ANON_KEY=your-anon-key-here
+VITE_SUPABASE_PUBLISHABLE_KEY=your-publishable-key-here
 ```
 
 **Mobile** — create `apps/mobile/.env`:
 ```env
 EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key-here
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key-here
 ```
 
 ### 4. Run database migrations
@@ -254,10 +254,10 @@ npx eas build --platform ios
 | Variable | App | Description |
 |---|---|---|
 | `VITE_SUPABASE_URL` | Desktop | Supabase project URL |
-| `VITE_SUPABASE_ANON_KEY` | Desktop | Supabase anon/public key |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Desktop | Supabase publishable key |
 | `EXPO_PUBLIC_SUPABASE_URL` | Mobile | Supabase project URL |
-| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Mobile | Supabase anon/public key |
+| `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Mobile | Supabase publishable key |
 
-> The anon key is safe to expose in client apps — Row Level Security ensures users can only access their own data.
+> The publishable key is safe to expose in client apps — Row Level Security ensures users can only access their own data.
 
 ---
