@@ -1,7 +1,146 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useAppStore } from '../store'
+import { flashcardsApi } from '../api/flashcards'
+import type { Flashcard, ReviewRating } from '@flashlearn/shared-types'
+
+const RATINGS: { label: string; value: ReviewRating; bg: string; hover: string; text: string; k: string; border: string }[] = [
+  { label: 'Again', value: 'again', bg: 'rgb(var(--fl-elev))', hover: 'rgb(var(--fl-surface))', text: 'rgb(var(--fl-t2))', k: '1', border: 'rgb(var(--fl-border) / 0.10)' },
+  { label: 'Hard',  value: 'hard',  bg: 'rgb(var(--fl-elev))', hover: 'rgb(var(--fl-surface))', text: 'rgb(var(--fl-t2))', k: '2', border: 'rgb(var(--fl-border) / 0.10)' },
+  { label: 'Good',  value: 'good',  bg: 'rgb(var(--fl-accent))', hover: 'rgb(var(--fl-accent) / 0.9)', text: '#fff', k: '3', border: 'transparent' },
+  { label: 'Easy',  value: 'easy',  bg: 'rgba(99,102,241,0.12)', hover: 'rgba(99,102,241,0.18)', text: '#818CF8', k: '4', border: 'rgba(99,102,241,0.18)' },
+]
+type FlipState = 'idle' | 'squishing' | 'expanding'
+
+function errorRate(c: Flashcard) {
+  const t = c.correctCount + c.wrongCount
+  return t === 0 ? 0 : c.wrongCount / t
+}
+
 export default function WeakCards() {
+  const navigate = useNavigate()
+  const user     = useAppStore((s) => s.user)
+
+  const [cards, setCards]             = useState<Flashcard[]>([])
+  const [index, setIndex]             = useState(0)
+  const [showingBack, setShowingBack] = useState(false)
+  const [revealed, setRevealed]       = useState(false)
+  const [flipState, setFlipState]     = useState<FlipState>('idle')
+  const [done, setDone]               = useState(false)
+  const [loading, setLoading]         = useState(true)
+  const [error, setError]             = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    if (!user) return
+    try {
+      setLoading(true); setError(null)
+      const data = await flashcardsApi.getWeak(user.id)
+      setCards(data); setIndex(0); setShowingBack(false); setRevealed(false); setFlipState('idle'); setDone(false)
+    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to load') }
+    finally { setLoading(false) }
+  }, [user])
+
+  useEffect(() => { load() }, [load])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !showingBack && flipState === 'idle') { e.preventDefault(); handleFlip() }
+      if (revealed && flipState === 'idle' && ['1','2','3','4'].includes(e.key)) {
+        const m: Record<string, ReviewRating> = { '1':'again','2':'hard','3':'good','4':'easy' }; handleRate(m[e.key])
+      }
+      if (e.code === 'Space' && showingBack && flipState === 'idle') { e.preventDefault(); handleFlip() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [showingBack, revealed, flipState, index, cards])
+
+  const handleFlip = () => { if (flipState !== 'idle') return; setFlipState('squishing') }
+  const handleTransitionEnd = () => {
+    if (flipState === 'squishing') {
+      const toBack = !showingBack; setShowingBack(toBack)
+      if (toBack && !revealed) setRevealed(true); setFlipState('expanding')
+    } else if (flipState === 'expanding') setFlipState('idle')
+  }
+  const handleRate = async (rating: ReviewRating) => {
+    if (flipState !== 'idle') return
+    try { await flashcardsApi.review(cards[index], rating) } catch { /* non-fatal */ }
+    const next = index + 1
+    if (next >= cards.length) setDone(true)
+    else { setIndex(next); setShowingBack(false); setRevealed(false); setFlipState('idle') }
+  }
+
+  if (!user) return null
+  if (loading) return <div className="flex items-center justify-center h-full p-8" style={{ color: 'rgb(var(--fl-t3))' }}>Loading…</div>
+  if (error)   return <div className="p-8"><p style={{ color: '#F87171' }} className="mb-4 text-sm">{error}</p><button onClick={() => navigate('/')} style={{ color: 'rgb(var(--fl-accent))' }} className="text-sm">← Home</button></div>
+
+  if (cards.length === 0) return (
+    <div className="flex flex-col items-center justify-center h-full p-8 text-center">
+      <h2 className="text-xl font-semibold mb-2" style={{ color: 'rgb(var(--fl-t1))' }}>No weak cards</h2>
+      <p className="text-sm mb-8" style={{ color: 'rgb(var(--fl-t2))' }}>Cards with an error rate above 30% will appear here.</p>
+      <button onClick={() => navigate('/')} className="px-5 py-2.5 rounded-xl text-sm font-medium text-white" style={{ background: 'rgb(var(--fl-accent))' }}>Home</button>
+    </div>
+  )
+
+  if (done) return (
+    <div className="flex flex-col items-center justify-center h-full p-8 text-center">
+      <h2 className="text-2xl font-semibold mb-2" style={{ color: 'rgb(var(--fl-t1))' }}>Session complete</h2>
+      <p className="text-sm mb-10" style={{ color: 'rgb(var(--fl-t2))' }}>{cards.length} {cards.length === 1 ? 'card' : 'cards'} reviewed</p>
+      <div className="flex gap-3">
+        <button onClick={load} className="px-5 py-2.5 rounded-xl text-sm font-medium text-white" style={{ background: 'rgb(var(--fl-accent))' }}>Review Again</button>
+        <button onClick={() => navigate('/')} className="px-5 py-2.5 rounded-xl text-sm font-medium" style={{ background: 'rgb(var(--fl-elev))', color: 'rgb(var(--fl-t2))' }}>Home</button>
+      </div>
+    </div>
+  )
+
+  const card = cards[index]
+  const rate = Math.round(errorRate(card) * 100)
+  const progress = ((index + 1) / cards.length) * 100
+
   return (
-    <div className="p-8">
-      <h1 className="text-3xl font-bold">Weak Cards</h1>
+    <div className="flex flex-col p-8 max-w-2xl mx-auto" style={{ minHeight: '100vh' }}>
+      <div className="flex justify-between items-center mb-2 shrink-0">
+        <button onClick={() => navigate('/')} className="text-xs" style={{ color: 'rgb(var(--fl-t3))' }}>← Home</button>
+        <span className="text-xs tabular-nums" style={{ color: 'rgb(var(--fl-t3))' }}>{index + 1} / {cards.length}</span>
+      </div>
+      <div className="mb-1 flex items-baseline gap-3">
+        <h1 className="text-lg font-semibold" style={{ color: 'rgb(var(--fl-t1))' }}>Weak Cards</h1>
+        <span className="text-xs font-medium" style={{ color: '#F87171' }}>{rate}% error rate</span>
+      </div>
+      <p className="text-xs mb-4" style={{ color: 'rgb(var(--fl-t3))' }}>{cards.length} cards · sorted by highest error rate</p>
+      <div className="h-px mb-8 shrink-0 rounded-full overflow-hidden" style={{ background: 'rgb(var(--fl-border) / 0.12)' }}>
+        <div className="h-full rounded-full transition-all duration-300" style={{ width: `${progress}%`, background: '#F87171' }} />
+      </div>
+      <div className="flex-1 mb-6 flex items-center justify-center" style={{ perspective: '1000px' }}>
+        <div
+          onClick={handleFlip}
+          onTransitionEnd={handleTransitionEnd}
+          role="button" tabIndex={0}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleFlip() } }}
+          className="relative w-full max-w-[600px] h-[400px] max-h-[42vh] cursor-pointer select-none"
+          style={{ transformStyle: 'preserve-3d', transform: `rotateY(${flipState === 'squishing' ? 90 : showingBack ? 180 : 0}deg)`, transition: `transform ${flipState === 'squishing' ? '0.15s ease-in' : '0.15s ease-out'}` }}
+        >
+          <div className="absolute inset-0 flex flex-col items-center justify-center px-10 py-12 border" style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.10)', borderRadius: '16px', boxShadow: '0 0 0 1px rgba(99,102,241,0.08), 0 8px 32px rgba(0,0,0,0.28), 0 0 48px rgba(99,102,241,0.10)', backfaceVisibility: 'hidden' }}>
+            <p className="text-xl font-semibold leading-relaxed text-center whitespace-pre-wrap" style={{ color: 'rgb(var(--fl-t1))' }}>{card.question}</p>
+            <p className="absolute bottom-5 text-[10px] font-medium uppercase tracking-wide" style={{ color: '#8B919E' }}>{revealed ? 'Space để lật' : 'Space để hiện đáp án · 1-4'}</p>
+          </div>
+          <div className="absolute inset-0 flex flex-col items-center justify-center px-10 py-12 border" style={{ background: 'rgb(var(--fl-elev))', borderColor: 'rgb(var(--fl-border) / 0.10)', borderRadius: '16px', boxShadow: '0 0 0 1px rgba(99,102,241,0.08), 0 8px 32px rgba(0,0,0,0.28), 0 0 48px rgba(99,102,241,0.10)', backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}>
+            <p className="absolute top-5 text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: 'rgb(var(--fl-accent))' }}>Answer</p>
+            <p className="text-base font-normal leading-relaxed text-center whitespace-pre-wrap" style={{ color: 'rgb(var(--fl-t2))' }}>{card.answer}</p>
+            <p className="absolute bottom-5 text-[10px] font-medium uppercase tracking-wide" style={{ color: '#8B919E' }}>Space để lật lại</p>
+          </div>
+        </div>
+      </div>
+      {revealed ? (
+        <div className="grid grid-cols-4 gap-3 shrink-0">
+          {RATINGS.map(({ label, value, bg, hover, text, k, border }) => (
+            <button key={value} onClick={() => handleRate(value)} className="py-3 text-sm font-medium transition-all duration-100 flex items-center justify-center gap-1.5" style={{ background: bg, color: text, borderRadius: '12px', border: `1px solid ${border}` }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = hover }}
+              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = bg }}>
+              {label} <span className="text-[10px] opacity-60 font-semibold">{k}</span>
+            </button>
+          ))}
+        </div>
+      ) : <div className="shrink-0 h-[52px]" />}
     </div>
   )
 }
