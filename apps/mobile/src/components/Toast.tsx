@@ -32,7 +32,7 @@ export function Toast({ text, type }: Props) {
 const s = StyleSheet.create({
   wrap: {
     position: 'absolute',
-    bottom: 90,
+    bottom: 160,
     left: 20,
     right: 20,
     paddingHorizontal: 16,

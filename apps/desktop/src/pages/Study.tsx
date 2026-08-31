@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { Pencil } from 'lucide-react'
 import { useAppStore } from '../store'
 import { flashcardsApi } from '../api/flashcards'
 import { topicsApi } from '../api/topics'
@@ -31,6 +32,9 @@ export default function Study() {
   const [loading, setLoading]       = useState(true)
   const [error, setError]           = useState<string | null>(null)
   const [ratingCounts, setRatingCounts] = useState({ again: 0, hard: 0, good: 0, easy: 0 })
+  const [editing, setEditing]       = useState(false)
+  const [formQ, setFormQ]           = useState('')
+  const [formA, setFormA]           = useState('')
 
   const load = useCallback(async () => {
     if (!user || !topicId) return
@@ -45,9 +49,10 @@ export default function Study() {
 
   useEffect(() => { load() }, [load])
 
-  // Keyboard: Space to reveal, 1-4 to rate (Linear-style efficiency)
+  // Keyboard: Space to reveal, 1-4 to rate
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (editing) return
       if (e.code === 'Space' && !showingBack && flipState === 'idle') { e.preventDefault(); handleFlip() }
       if (revealed && flipState === 'idle' && ['1','2','3','4'].includes(e.key)) {
         const map: Record<string, ReviewRating> = { '1':'again','2':'hard','3':'good','4':'easy' }
@@ -57,7 +62,7 @@ export default function Study() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [showingBack, revealed, flipState, index, cards])
+  }, [showingBack, revealed, flipState, index, cards, editing])
 
   const handleFlip = () => {
     if (flipState !== 'idle') return
@@ -94,6 +99,18 @@ export default function Study() {
     setCards(updated); setIndex(nextIdx); setShowingBack(false); setRevealed(false); setFlipState('idle')
   }
 
+  const handleEditSave = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const c = cards[index]
+    if (!c || !formQ.trim() || !formA.trim()) return
+    try {
+      const updated = await flashcardsApi.update(c.id, formQ.trim(), formA.trim())
+      setCards(prev => prev.map((x, i) => i === index ? updated : x))
+      setEditing(false)
+      toast.success('Card updated')
+    } catch { toast.error('Failed to update') }
+  }
+
   if (!user) return null
   if (loading) return <div className="flex items-center justify-center h-full p-8" style={{ color: 'rgb(var(--fl-t3))' }}>Loading…</div>
   if (error)   return <div className="p-8 max-w-xl mx-auto"><p style={{ color: '#F87171' }} className="mb-4">{error}</p><button onClick={() => navigate(-1)} style={{ color: 'rgb(var(--fl-accent))' }} className="text-sm">← Back</button></div>
@@ -105,21 +122,69 @@ export default function Study() {
     </div>
   )
 
-  if (done) return (
-    <div className="flex flex-col items-center justify-center h-full p-8 text-center">
-      <h2 className="text-2xl font-semibold mb-2" style={{ color: 'rgb(var(--fl-t1))' }}>Session complete</h2>
-      <p className="text-sm mb-6" style={{ color: 'rgb(var(--fl-t2))' }}>{cards.length} {cards.length === 1 ? 'card' : 'cards'} reviewed</p>
-      <div className="flex gap-6 mb-10">
-        <div className="text-center"><p className="text-xl font-bold" style={{ color: '#34D399' }}>{ratingCounts.good + ratingCounts.easy}</p><p className="text-xs mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>Good + Easy</p></div>
-        <div className="text-center"><p className="text-xl font-bold" style={{ color: '#FCD34D' }}>{ratingCounts.hard}</p><p className="text-xs mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>Hard</p></div>
-        <div className="text-center"><p className="text-xl font-bold" style={{ color: '#F87171' }}>{ratingCounts.again}</p><p className="text-xs mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>Again</p></div>
+  if (done) {
+    const total = cards.length
+    const goodEasy = ratingCounts.good + ratingCounts.easy
+    const bars = [
+      { label: 'Good + Easy', count: goodEasy, total, color: '#34D399', bg: 'rgba(52,211,153,0.10)' },
+      { label: 'Hard', count: ratingCounts.hard, total, color: '#F59E0B', bg: 'rgba(245,158,11,0.10)' },
+      { label: 'Again', count: ratingCounts.again, total, color: '#F87171', bg: 'rgba(248,113,113,0.10)' },
+    ]
+    return (
+      <div className="flex flex-col items-center justify-center h-full p-8 text-center">
+        {/* Icon */}
+        <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6" style={{ background: 'rgba(52,211,153,0.12)', border: '2px solid rgba(52,211,153,0.24)' }}>
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#34D399" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+        </div>
+
+        <h2 className="text-2xl font-bold tracking-tight mb-1.5" style={{ color: 'rgb(var(--fl-t1))' }}>All caught up</h2>
+        <p className="text-sm mb-8 max-w-xs leading-relaxed" style={{ color: 'rgb(var(--fl-t2))' }}>
+          You reviewed {total} {total === 1 ? 'card' : 'cards'} — great work keeping your streak alive.
+        </p>
+
+        {/* Progress bars */}
+        <div className="w-full max-w-sm space-y-3 mb-8">
+          {bars.map(({ label, count, color, bg }) => (
+            <div key={label}>
+              <div className="flex justify-between items-center mb-1.5">
+                <span className="text-xs font-medium" style={{ color: 'rgb(var(--fl-t2))' }}>{label}</span>
+                <span className="text-xs font-semibold tabular-nums" style={{ color }}>{count} / {total}</span>
+              </div>
+              <div className="h-2 rounded-full overflow-hidden" style={{ background: bg }}>
+                <div
+                  className="h-2 rounded-full transition-all duration-500"
+                  style={{ width: total > 0 ? `${(count / total) * 100}%` : '0%', background: color }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* CTAs */}
+        <div className="flex gap-3">
+          <button
+            onClick={() => navigate(`/topics/${topicId}`)}
+            className="px-5 py-2.5 rounded-xl text-sm font-medium transition-all duration-100"
+            style={{ background: 'rgb(var(--fl-elev))', border: '1px solid rgb(var(--fl-border) / 0.10)', color: 'rgb(var(--fl-t2))' }}
+          >
+            Take a break
+          </button>
+          <button
+            onClick={() => { setIndex(0); setShowingBack(false); setRevealed(false); setFlipState('idle'); setDone(false); setRatingCounts({ again: 0, hard: 0, good: 0, easy: 0 }) }}
+            className="px-5 py-2.5 rounded-xl text-sm font-medium text-white transition-all duration-100 hover:brightness-110"
+            style={{ background: 'rgb(var(--fl-accent))', boxShadow: '0 4px 16px rgba(99,102,241,0.30)' }}
+          >
+            Study Again
+          </button>
+        </div>
+        <button onClick={() => navigate('/topics')} className="mt-4 text-xs transition-all duration-100 hover:opacity-80" style={{ color: 'rgb(var(--fl-t3))' }}>
+          Start new topic →
+        </button>
       </div>
-      <div className="flex gap-3">
-        <button onClick={() => { setIndex(0); setShowingBack(false); setRevealed(false); setFlipState('idle'); setDone(false); setRatingCounts({ again: 0, hard: 0, good: 0, easy: 0 }) }} className="px-5 py-2.5 rounded-xl text-sm font-medium text-white" style={{ background: 'rgb(var(--fl-accent))' }}>Study Again</button>
-        <button onClick={() => navigate(`/topics/${topicId}`)} className="px-5 py-2.5 rounded-xl text-sm font-medium transition-all duration-100" style={{ background: 'rgb(var(--fl-elev))', color: 'rgb(var(--fl-t2))' }}>Back to Topic</button>
-      </div>
-    </div>
-  )
+    )
+  }
 
   const card = cards[index]
   const progress = ((index + 1) / cards.length) * 100
@@ -133,9 +198,19 @@ export default function Study() {
           onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = 'rgb(var(--fl-t3))' }}>
           ← {topicName}
         </button>
-        <span className="text-xs tabular-nums" style={{ color: 'rgb(var(--fl-t3))' }}>
-          {index + 1} / {cards.length}
-        </span>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => { setFormQ(card.question); setFormA(card.answer); setEditing(true) }}
+            className="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5"
+            style={{ background: 'rgb(var(--fl-surface))', border: '1px solid rgb(var(--fl-border) / 0.08)', color: 'rgb(var(--fl-t2))' }}
+            title="Edit this card"
+          >
+            <Pencil className="w-3 h-3" /> Edit
+          </button>
+          <span className="text-xs tabular-nums" style={{ color: 'rgb(var(--fl-t3))' }}>
+            {index + 1} / {cards.length}
+          </span>
+        </div>
       </div>
 
       <div className="mb-2 flex justify-between items-center">
@@ -160,7 +235,7 @@ export default function Study() {
             transition: `transform ${flipState === 'squishing' ? '0.15s ease-in' : '0.15s ease-out'}`,
           }}
         >
-          {/* Front — Question: large typography, calm whitespace */}
+          {/* Front — Question */}
           <div
             className="absolute inset-0 flex flex-col items-center justify-center px-12 py-16 border"
             style={{
@@ -179,7 +254,7 @@ export default function Study() {
               {revealed ? 'to flip' : 'to reveal'}
             </p>
           </div>
-          {/* Back — Question + Answer */}
+          {/* Back — Question + Answer + Edit */}
           <div
             className="absolute inset-0 flex flex-col items-center justify-center px-12 py-16 border"
             style={{
@@ -191,6 +266,14 @@ export default function Study() {
               transform: 'rotateY(180deg)',
             }}
           >
+            <button
+              onClick={(e) => { e.stopPropagation(); setFormQ(card.question); setFormA(card.answer); setEditing(true) }}
+              className="absolute top-4 right-4 w-8 h-8 rounded-lg flex items-center justify-center"
+              style={{ background: 'rgb(var(--fl-elev))', border: '1px solid rgb(var(--fl-border) / 0.08)', color: 'rgb(var(--fl-t2))' }}
+              title="Edit card"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
             <p className="text-sm font-medium leading-relaxed text-center whitespace-pre-wrap mb-4 line-clamp-3" style={{ color: 'rgb(var(--fl-t3))' }}>
               {card.question}
             </p>
@@ -237,6 +320,28 @@ export default function Study() {
         </div>
       ) : (
         <div className="shrink-0 h-[64px] max-w-[720px] w-[78%] mx-auto" />
+      )}
+
+      {editing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={(e) => e.target === e.currentTarget && setEditing(false)}>
+          <div className="w-full max-w-lg rounded-2xl border p-7" style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.1)', boxShadow: '0 24px 64px rgba(0,0,0,0.4)' }}>
+            <h2 className="text-base font-semibold mb-5" style={{ color: 'rgb(var(--fl-t1))' }}>Edit Card</h2>
+            <form onSubmit={handleEditSave} className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: 'rgb(var(--fl-t2))' }}>Question</label>
+                <textarea value={formQ} onChange={(e) => setFormQ(e.target.value)} rows={3} autoFocus className="w-full px-3 py-2.5 text-sm rounded-xl border resize-none" style={{ background: 'rgb(var(--fl-elev))', borderColor: 'rgb(var(--fl-border) / 0.08)', color: 'rgb(var(--fl-t1))' }} />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: 'rgb(var(--fl-t2))' }}>Answer</label>
+                <textarea value={formA} onChange={(e) => setFormA(e.target.value)} rows={3} className="w-full px-3 py-2.5 text-sm rounded-xl border resize-none" style={{ background: 'rgb(var(--fl-elev))', borderColor: 'rgb(var(--fl-border) / 0.08)', color: 'rgb(var(--fl-t1))' }} />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setEditing(false)} className="px-4 py-2 text-sm rounded-lg" style={{ color: 'rgb(var(--fl-t2))' }}>Cancel</button>
+                <button type="submit" disabled={!formQ.trim() || !formA.trim()} className="px-4 py-2 text-sm rounded-lg font-medium text-white disabled:opacity-40" style={{ background: 'rgb(var(--fl-accent))' }}>Save</button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
     </div>

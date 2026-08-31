@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { View, Text, TouchableOpacity, TextInput, Alert, ActivityIndicator, Modal, FlatList } from 'react-native'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { View, Text, TouchableOpacity, TextInput, Alert, ActivityIndicator, Modal, FlatList, Animated, PanResponder } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
@@ -12,45 +12,79 @@ import { useToast } from '@/hooks/useToast'
 import { Toast } from '@/components/Toast'
 import type { Topic, User } from '@flashlearn/shared-types'
 
+function SwipeableRow({ children, onDelete, c }: { children: React.ReactNode; onDelete: () => void; c: any }) {
+  const translateX = useRef(new Animated.Value(0)).current
+  const panResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dy) < 30,
+      onPanResponderMove: (_, g) => { if (g.dx < 0) translateX.setValue(Math.max(g.dx, -110)) },
+      onPanResponderRelease: (_, g) => {
+        if (g.dx < -60) Animated.spring(translateX, { toValue: -88, useNativeDriver: true }).start()
+        else Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start()
+      },
+    })
+  ).current
+  return (
+    <View style={{ marginBottom: 10, overflow: 'hidden', borderRadius: 16 }}>
+      <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 100, backgroundColor: '#EF4444', justifyContent: 'center', alignItems: 'center', borderRadius: 16 }}>
+        <TouchableOpacity onPress={onDelete} style={{ padding: 16 }}><Ionicons name="trash" size={20} color="#fff" /></TouchableOpacity>
+      </View>
+      <Animated.View {...panResponder.panHandlers} style={{ transform: [{ translateX }], backgroundColor: c.surface }}>{children}</Animated.View>
+    </View>
+  )
+}
+
 export default function Topics() {
   const user = useAppStore((s: { user: User | null }) => s.user)
   const c    = useColors()
   const insets = useSafeAreaInsets()
   const { toast: toastMsg, show: showToast } = useToast()
 
-  const [topics, setTopics]       = useState<Topic[]>([])
-  const [cardCounts, setCardCounts] = useState<Record<string, number>>({})
-  const [loading, setLoading]     = useState(true)
+  const [topics, setTopics]           = useState<Topic[]>([])
+  const [cardCounts, setCardCounts]   = useState<Record<string, number>>({})
+  const [masteredCounts, setMasteredCounts] = useState<Record<string, number>>({})
+  const [loading, setLoading]         = useState(true)
   const [error, setError]         = useState<string | null>(null)
   const [showCreate, setShowCreate] = useState(false)
   const [editing, setEditing]     = useState<Topic | null>(null)
   const [formName, setFormName]   = useState('')
   const [search, setSearch]       = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const firstLoad = useRef(true)
 
   const load = useCallback(async () => {
     if (!user) return
-    const isInitial = topics.length === 0
     try {
-      if (isInitial) setLoading(true)
+      if (firstLoad.current) setLoading(true)
       const data = await topicsApi.getAll(user.id)
       setTopics(data)
-      setCardCounts(await flashcardsApi.getCountsByTopics(data.map((t) => t.id)))
+      const topicIds = data.map((t) => t.id)
+      const [counts, mastered] = await Promise.all([
+        flashcardsApi.getCountsByTopics(topicIds),
+        flashcardsApi.getMasteredCountsByTopics(topicIds),
+      ])
+      setCardCounts(counts)
+      setMasteredCounts(mastered)
     } catch (err) { setError(err instanceof Error ? err.message : 'Failed to load') }
-    finally { if (isInitial) setLoading(false) }
-  }, [user, topics.length])
+    finally { setLoading(false); firstLoad.current = false }
+  }, [user])
 
   useEffect(() => { if (user) load() }, [user, load])
   useRealtimeSync(user?.id, ['topics', 'flashcards'], load)
 
   const handleCreate = async () => {
-    if (!user || !formName.trim()) return
+    if (!user || !formName.trim() || submitting) return
+    setSubmitting(true)
     try { await topicsApi.create(user.id, formName.trim()); setFormName(''); setShowCreate(false); await load(); showToast('Topic created') }
     catch (err) { setError(err instanceof Error ? err.message : 'Failed to create'); showToast('Failed to create topic', 'error') }
+    finally { setSubmitting(false) }
   }
   const handleUpdate = async () => {
-    if (!editing || !formName.trim()) return
+    if (!editing || !formName.trim() || submitting) return
+    setSubmitting(true)
     try { await topicsApi.update(editing.id, formName.trim()); setEditing(null); setFormName(''); await load(); showToast('Topic updated') }
     catch (err) { setError(err instanceof Error ? err.message : 'Failed to update'); showToast('Failed to update topic', 'error') }
+    finally { setSubmitting(false) }
   }
   const handleDelete = (topic: Topic) => {
     Alert.alert('Delete Topic', `Delete "${topic.name}"? This cannot be undone.`, [
@@ -120,6 +154,11 @@ export default function Topics() {
             )}
           </View>
         )}
+        <TouchableOpacity onPress={() => router.push('/search')} style={{ flexDirection:'row', alignItems:'center', gap:6, marginTop:10, alignSelf:'flex-start', paddingHorizontal:10, paddingVertical:6, borderRadius:8, backgroundColor: c.surface, borderWidth:1, borderColor:c.border }}>
+          <Ionicons name="search" size={12} color={c.accent} />
+          <Text style={{ color:c.accent, fontSize:12, fontWeight:'600' }}>Search all cards across topics</Text>
+          <Ionicons name="chevron-forward" size={12} color={c.accent} />
+        </TouchableOpacity>
       </View>
 
       {error && (
@@ -150,13 +189,16 @@ export default function Topics() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ padding: 16, paddingBottom: 96 + insets.bottom }}
           renderItem={({ item: topic }) => {
-            const count = cardCounts[topic.id] ?? 0
+            const count    = cardCounts[topic.id] ?? 0
+            const mastered = masteredCounts[topic.id] ?? 0
+            const progress = count > 0 ? mastered / count : 0
             return (
+              <SwipeableRow c={c} onDelete={() => handleDelete(topic)}>
               <TouchableOpacity
                 onPress={() => router.push(`/topics/${topic.id}`)}
                 style={{
                   backgroundColor: c.surface, borderColor: c.border, borderWidth: 1,
-                  borderRadius: 16, padding: 16, marginBottom: 10,
+                  borderRadius: 16, padding: 16,
                 }}
                 activeOpacity={0.75}
               >
@@ -169,7 +211,13 @@ export default function Topics() {
                       <Text style={{ fontSize: 15, fontWeight: '600', color: c.t1 }}>{topic.name}</Text>
                       <Text style={{ fontSize: 12, color: c.t3, marginTop: 3 }}>
                         {count} {count === 1 ? 'card' : 'cards'}
+                        {count > 0 ? ` · ${mastered} mastered` : ''}
                       </Text>
+                      {count > 0 && (
+                        <View style={{ height: 3, borderRadius: 2, backgroundColor: c.border, marginTop: 8, overflow: 'hidden' }}>
+                          <View style={{ height: 3, borderRadius: 2, backgroundColor: '#34D399', width: `${progress * 100}%` as any }} />
+                        </View>
+                      )}
                     </View>
                   </View>
                   <View style={{ flexDirection: 'row', gap: 8, marginLeft: 8, alignItems:'center' }}>
@@ -198,7 +246,9 @@ export default function Topics() {
                     </TouchableOpacity>
                   </View>
                 </View>
+                <Text style={{ fontSize:10, color:c.t3, marginTop:8, textAlign:'right' }}>← swipe to delete</Text>
               </TouchableOpacity>
+              </SwipeableRow>
             )
           }}
         />
@@ -224,8 +274,8 @@ export default function Topics() {
               <TouchableOpacity onPress={() => setShowCreate(false)} style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
                 <Text style={{ color: c.t2, fontSize: 14 }}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={handleCreate} style={{ backgroundColor: c.accent, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10 }}>
-                <Text style={{ color: '#fff', fontWeight: '600', fontSize: 14 }}>Create</Text>
+              <TouchableOpacity onPress={handleCreate} disabled={submitting || !formName.trim()} style={{ backgroundColor: c.accent, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10, opacity: submitting || !formName.trim() ? 0.5 : 1 }}>
+                <Text style={{ color: '#fff', fontWeight: '600', fontSize: 14 }}>{submitting ? 'Creating…' : 'Create'}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -248,8 +298,8 @@ export default function Topics() {
               <TouchableOpacity onPress={() => setEditing(null)} style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
                 <Text style={{ color: c.t2, fontSize: 14 }}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={handleUpdate} style={{ backgroundColor: c.accent, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10 }}>
-                <Text style={{ color: '#fff', fontWeight: '600', fontSize: 14 }}>Save</Text>
+              <TouchableOpacity onPress={handleUpdate} disabled={submitting || !formName.trim()} style={{ backgroundColor: c.accent, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10, opacity: submitting || !formName.trim() ? 0.5 : 1 }}>
+                <Text style={{ color: '#fff', fontWeight: '600', fontSize: 14 }}>{submitting ? 'Saving…' : 'Save'}</Text>
               </TouchableOpacity>
             </View>
           </View>

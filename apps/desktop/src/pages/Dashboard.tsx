@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+﻿import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAppStore } from '../store'
 import { dashboardApi, getHeatmap } from '../api/dashboard'
@@ -133,11 +133,18 @@ export default function Dashboard() {
   })()
 
   return (
-    <div className="w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl 2xl:max-w-7xl mx-auto p-6 md:p-8 lg:p-10 flex flex-col h-full min-h-0">
-      {/* Header — gọn */}
-      <div className="shrink-0 mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight" style={{ color: 'rgb(var(--fl-t1))' }}>
-          Good to see you
+    <div className="w-full max-w-5xl xl:max-w-6xl mx-auto px-8 py-8 flex flex-col h-full min-h-0">
+      {/* ── Page header ── */}
+      <div className="shrink-0 mb-7">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] mb-1" style={{ color: 'rgb(var(--fl-t3))' }}>Dashboard</p>
+        <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'rgb(var(--fl-t1))' }}>
+          {(() => {
+            const h = new Date().getHours()
+            const greeting = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+            const name = user?.email?.split('@')[0] ?? ''
+            const display = name.charAt(0).toUpperCase() + name.slice(1)
+            return `${greeting}${display ? `, ${display}` : ''}.`
+          })()}
         </h1>
         <p className="text-sm mt-1" style={{ color: 'rgb(var(--fl-t2))' }}>
           What should you study right now?
@@ -188,7 +195,7 @@ export default function Dashboard() {
               <div className="flex items-start justify-between gap-6">
                 <div className="min-w-0">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.12em] mb-2" style={{ color: focus.accent ? 'rgb(var(--fl-accent))' : 'rgb(var(--fl-t3))' }}>
-                    {focus.title === 'All caught up' ? 'You’re all set' : 'Next up'}
+                    {focus.title === 'All caught up' ? "You're all set" : 'Next up'}
                   </p>
                   <h2 className="text-2xl md:text-[28px] font-bold tracking-tight leading-tight" style={{ color: 'rgb(var(--fl-t1))' }}>
                     {focus.title}

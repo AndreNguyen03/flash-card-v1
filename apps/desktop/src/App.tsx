@@ -100,24 +100,15 @@ export default function App() {
             borderColor: 'rgb(var(--fl-border) / 0.08)',
           }}
         >
-          {/* Logo + Alt+Q luôn hiện ở trên để biết bấm */}
-          <div className="px-4 pt-5 pb-3 shrink-0">
-            <div className="flex items-center gap-2.5">
-              <div
-                className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-                style={{ background: 'rgb(var(--fl-accent) / 0.15)' }}
-              >
-                <span
-                  className="text-xs font-bold"
-                  style={{ color: 'rgb(var(--fl-accent))' }}
-                >FL</span>
-              </div>
-              <span
-                className="text-sm font-semibold tracking-tight"
-                style={{ color: 'rgb(var(--fl-t1))' }}
-              >FlashLearn</span>
-            </div>
-            {/* Focus Mode — rename từ Overlay để dễ hiểu */}
+          {/* Logo — switch theo theme */}
+          <div className="px-4 pt-5 pb-4 shrink-0">
+            <img
+              src={theme === 'dark' ? '/logo-dark.png' : '/logo-light.png'}
+              alt="FlashLearn"
+              className="h-9 w-auto"
+              style={{ objectFit: 'contain', maxWidth: '160px' }}
+            />
+            {/* Focus Mode badge */}
             <div
               className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border"
               style={{
@@ -125,7 +116,7 @@ export default function App() {
                 borderColor: 'rgb(var(--fl-accent) / 0.18)',
                 color: 'rgb(var(--fl-accent))',
               }}
-              title="Alt+Q để bật Focus Mode — Floating Flashcard luôn nổi trên mọi cửa sổ"
+              title="Alt+Q — Floating Flashcard always on top"
             >
               <span className="px-1 py-0.5 rounded text-[10px] font-bold" style={{ background: 'rgb(var(--fl-accent))', color: '#fff' }}>Alt</span>
               <span>+</span>
@@ -134,7 +125,7 @@ export default function App() {
             </div>
           </div>
 
-          {/* Nav — lucide icons thống nhất, hierarchy rõ */}
+          {/* Nav */}
           <nav className="flex-1 px-2 space-y-0.5 overflow-y-auto min-h-0">
             {navItems.map(({ to, label, end, icon: Icon }) => (
               <NavLink
@@ -142,10 +133,8 @@ export default function App() {
                 to={to}
                 end={end}
                 className={({ isActive }) =>
-                  `flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all duration-100 ${
-                    isActive
-                      ? 'font-medium'
-                      : 'hover:opacity-100'
+                  `flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] transition-all duration-100 ${
+                    isActive ? 'font-semibold' : ''
                   }`
                 }
                 style={({ isActive }) => isActive
@@ -167,7 +156,7 @@ export default function App() {
                   }
                 }}
               >
-                <Icon className="w-4 h-4 shrink-0 stroke-[1.7]" />
+                <Icon className="w-[18px] h-[18px] shrink-0 stroke-[1.6]" />
                 {label}
               </NavLink>
             ))}

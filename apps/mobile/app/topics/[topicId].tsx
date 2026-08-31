@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { View, Text, TouchableOpacity, TextInput, Alert, ActivityIndicator, Modal, FlatList } from 'react-native'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { View, Text, TouchableOpacity, TextInput, Alert, ActivityIndicator, Modal, FlatList, Animated, PanResponder } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { router, useLocalSearchParams } from 'expo-router'
@@ -10,6 +10,7 @@ import { useRealtimeSync } from '@/hooks/useRealtimeSync'
 import { useColors } from '@/lib/colors'
 import { useToast } from '@/hooks/useToast'
 import { Toast } from '@/components/Toast'
+import { parseImportText } from '@flashlearn/shared-utils'
 import type { Flashcard, User } from '@flashlearn/shared-types'
 
 function masteryInfo(card: Flashcard) {
@@ -20,6 +21,42 @@ function masteryInfo(card: Flashcard) {
   if (err > 0.2)                 return { color: '#FCD34D', label: 'Learning' }
   if (card.reviewLevel >= 5)     return { color: '#818CF8', label: 'Mastered' }
   return                                { color: '#34D399', label: 'Good' }
+}
+
+function SwipeableRow({ children, onDelete, c }: { children: React.ReactNode; onDelete: () => void; c: any }) {
+  const translateX = useRef(new Animated.Value(0)).current
+  const panResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dy) < 30,
+      onPanResponderMove: (_, g) => {
+        if (g.dx < 0) translateX.setValue(Math.max(g.dx, -110))
+        else if (g.dx > 0) translateX.setValue(Math.min(g.dx, 0))
+      },
+      onPanResponderRelease: (_, g) => {
+        if (g.dx < -60) {
+          Animated.spring(translateX, { toValue: -88, useNativeDriver: true, tension: 80, friction: 10 }).start()
+        } else {
+          Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start()
+        }
+      },
+    })
+  ).current
+
+  return (
+    <View style={{ marginBottom: 12, overflow: 'hidden', borderRadius: 16 }}>
+      <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 100, backgroundColor: '#EF4444', justifyContent: 'center', alignItems: 'center', borderRadius: 16 }}>
+        <TouchableOpacity onPress={onDelete} style={{ padding: 16 }}>
+          <Ionicons name="trash" size={20} color="#fff" />
+        </TouchableOpacity>
+      </View>
+      <Animated.View
+        {...panResponder.panHandlers}
+        style={{ transform: [{ translateX }], backgroundColor: c.surface }}
+      >
+        {children}
+      </Animated.View>
+    </View>
+  )
 }
 
 export default function TopicDetail() {
@@ -38,47 +75,81 @@ export default function TopicDetail() {
   const [formQ, setFormQ]         = useState('')
   const [formA, setFormA]         = useState('')
   const [search, setSearch]       = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [showImport, setShowImport] = useState(false)
+  const [importText, setImportText] = useState('')
+  const [undoCard, setUndoCard] = useState<Flashcard | null>(null)
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const firstLoad = useRef(true)
 
   const load = useCallback(async () => {
     if (!user || !topicId) return
-    const isInitial = flashcards.length === 0 && !topicName
     try {
-      if (isInitial) setLoading(true); setError(null)
+      if (firstLoad.current) setLoading(true)
+      setError(null)
       const [topic, cards] = await Promise.all([topicsApi.getById(topicId), flashcardsApi.getByTopic(topicId)])
       setTopicName(topic?.name ?? ''); setFlashcards(cards)
     } catch (err) { setError(err instanceof Error ? err.message : 'Failed to load') }
-    finally { if (isInitial) setLoading(false) }
-  }, [user, topicId, flashcards.length, topicName])
+    finally { setLoading(false); firstLoad.current = false }
+  }, [user, topicId])
 
   useEffect(() => { load() }, [load])
   useRealtimeSync(user?.id, ['flashcards'], load)
 
+  const importParsed = useMemo(() => parseImportText(importText), [importText])
+
   const handleCreate = async () => {
-    if (!user || !topicId || !formQ.trim() || !formA.trim()) return
+    if (!user || !topicId || !formQ.trim() || !formA.trim() || submitting) return
+    setSubmitting(true)
     try {
       const q = formQ.trim()
       await flashcardsApi.create(user.id, topicId, q, formA.trim())
       setFormQ(''); setFormA(''); setShowCreate(false); await load()
       showToast(`Added: "${q.length > 40 ? q.slice(0, 40) + '…' : q}"`)
     } catch (err) { setError(err instanceof Error ? err.message : 'Failed to create'); showToast('Failed to create card', 'error') }
+    finally { setSubmitting(false) }
   }
   const handleUpdate = async () => {
-    if (!editing || !formQ.trim() || !formA.trim()) return
+    if (!editing || !formQ.trim() || !formA.trim() || submitting) return
+    setSubmitting(true)
     try {
       const q = formQ.trim()
       await flashcardsApi.update(editing.id, q, formA.trim())
       setEditing(null); setFormQ(''); setFormA(''); await load()
       showToast(`Updated: "${q.length > 40 ? q.slice(0, 40) + '…' : q}"`)
     } catch (err) { setError(err instanceof Error ? err.message : 'Failed to update'); showToast('Failed to update card', 'error') }
+    finally { setSubmitting(false) }
   }
-  const handleDelete = (id: string) => {
+  const handleDelete = (card: Flashcard) => {
     Alert.alert('Delete Card', 'Delete this flashcard? This cannot be undone.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: async () => {
-        try { await flashcardsApi.delete(id); await load(); showToast('Card deleted') }
+        try {
+          await flashcardsApi.delete(card.id); await load()
+          setUndoCard(card)
+          if (undoTimer.current) clearTimeout(undoTimer.current)
+          undoTimer.current = setTimeout(() => setUndoCard(null), 5000)
+          showToast('Card deleted · Undo within 5s')
+        }
         catch (err) { setError(err instanceof Error ? err.message : 'Failed to delete'); showToast('Failed to delete card', 'error') }
       }},
     ])
+  }
+  const handleUndo = async () => {
+    if (!undoCard) return
+    if (undoTimer.current) clearTimeout(undoTimer.current)
+    try { await flashcardsApi.restore(undoCard); await load(); setUndoCard(null); showToast('Card restored') }
+    catch { showToast('Failed to restore', 'error') }
+  }
+  const handleImport = async () => {
+    if (!user || !topicId || importParsed.valid.length === 0 || submitting) return
+    setSubmitting(true)
+    try {
+      await flashcardsApi.bulkCreate(user.id, topicId, importParsed.valid)
+      setImportText(''); setShowImport(false); await load()
+      showToast(`Imported ${importParsed.valid.length} cards`)
+    } catch (err) { showToast('Failed to import', 'error') }
+    finally { setSubmitting(false) }
   }
 
   if (!user) return null
@@ -113,11 +184,23 @@ export default function TopicDetail() {
             {!loading && <Text style={{ fontSize: 12, color: c.t3, marginTop: 1 }}>{flashcards.length} {flashcards.length === 1 ? 'card' : 'cards'}</Text>}
           </View>
         </View>
+        <TouchableOpacity onPress={() => { setImportText(''); setShowImport(true) }} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: c.surface, borderWidth:1, borderColor:c.border }}>
+          <Ionicons name="download-outline" size={16} color={c.t2} />
+        </TouchableOpacity>
       </View>
 
       {error && (
         <View style={{ margin: 16, padding: 12, backgroundColor: c.errorMuted, borderRadius: 10 }}>
           <Text style={{ color: c.error, fontSize: 13 }}>{error}</Text>
+        </View>
+      )}
+
+      {undoCard && (
+        <View style={{ marginHorizontal: 16, marginTop: 8, padding: 12, backgroundColor: c.surface, borderWidth:1, borderColor:c.border, borderRadius:10, flexDirection:'row', justifyContent:'space-between', alignItems:'center' }}>
+          <Text style={{ color: c.t1, fontSize: 13, flex:1 }} numberOfLines={1}>Card deleted · Undo?</Text>
+          <TouchableOpacity onPress={handleUndo} style={{ backgroundColor: c.accent, paddingHorizontal:14, paddingVertical:6, borderRadius:8, marginLeft:10 }}>
+            <Text style={{ color:'#fff', fontWeight:'700', fontSize:12 }}>Undo</Text>
+          </TouchableOpacity>
         </View>
       )}
 
@@ -143,8 +226,11 @@ export default function TopicDetail() {
             <Ionicons name="documents-outline" size={28} color={c.t3} />
           </View>
           <Text style={{ color: c.t2, fontSize: 14, textAlign: 'center' }}>
-            No cards yet. Tap + to create your first card.
+            No cards yet. Tap + to create or Import 30 at once.
           </Text>
+          <TouchableOpacity onPress={() => setShowImport(true)} style={{ marginTop:12, paddingHorizontal:16, paddingVertical:10, borderRadius:10, backgroundColor: c.surface, borderWidth:1, borderColor:c.border }}>
+            <Text style={{ color: c.t1, fontWeight:'600', fontSize:13 }}>Import from text</Text>
+          </TouchableOpacity>
         </View>
       ) : (() => {
         const filtered = flashcards.filter(c => !search || c.question.toLowerCase().includes(search.toLowerCase()) || c.answer.toLowerCase().includes(search.toLowerCase()))
@@ -161,39 +247,87 @@ export default function TopicDetail() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ padding: 16, paddingBottom: 96 + insets.bottom }}
           renderItem={({ item: card, index }) => (
-            <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 16, padding: 18, marginBottom: 12 }}>
-              <View style={{ flexDirection:'row', justifyContent:'space-between', alignItems:'center', marginBottom: 12 }}>
-                <View style={{ flexDirection:'row', alignItems:'center', gap:8 }}>
-                  <View style={{ paddingHorizontal:8, paddingVertical:3, borderRadius:20, backgroundColor: c.elevated, borderWidth:1, borderColor:c.border }}>
-                    <Text style={{ fontSize:10, fontWeight:'700', color:c.t3, letterSpacing:1 }}>#{String(index+1).padStart(2,'0')}</Text>
+            <SwipeableRow onDelete={() => handleDelete(card)} c={c}>
+              <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 16, padding: 18 }}>
+                <View style={{ flexDirection:'row', justifyContent:'space-between', alignItems:'center', marginBottom: 12 }}>
+                  <View style={{ flexDirection:'row', alignItems:'center', gap:8 }}>
+                    <View style={{ paddingHorizontal:8, paddingVertical:3, borderRadius:20, backgroundColor: c.elevated, borderWidth:1, borderColor:c.border }}>
+                      <Text style={{ fontSize:10, fontWeight:'700', color:c.t3, letterSpacing:1 }}>#{String(index+1).padStart(2,'0')}</Text>
+                    </View>
+                    {(() => { const m = masteryInfo(card); return <View style={{ paddingHorizontal:7, paddingVertical:3, borderRadius:20, backgroundColor: m.color + '22' }}><Text style={{ fontSize:10, fontWeight:'700', color: m.color }}>{m.label}</Text></View> })()}
                   </View>
-                  {(() => { const m = masteryInfo(card); return <View style={{ paddingHorizontal:7, paddingVertical:3, borderRadius:20, backgroundColor: m.color + '22' }}><Text style={{ fontSize:10, fontWeight:'700', color: m.color }}>{m.label}</Text></View> })()}
+                  <View style={{ flexDirection:'row', gap:8 }}>
+                    <TouchableOpacity onPress={() => { setEditing(card); setFormQ(card.question); setFormA(card.answer) }} hitSlop={{ top:8, bottom:8, left:8, right:8 }} style={{ width:32, height:32, borderRadius:9, backgroundColor: c.elevated, borderWidth:1, borderColor:c.border, alignItems:'center', justifyContent:'center' }}>
+                      <Ionicons name="pencil" size={13} color={c.t2} />
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => handleDelete(card)} hitSlop={{ top:8, bottom:8, left:8, right:8 }} style={{ width:32, height:32, borderRadius:9, backgroundColor: c.surface, borderWidth:1, borderColor:c.border, alignItems:'center', justifyContent:'center' }}>
+                      <Ionicons name="trash-outline" size={13} color={c.error} />
+                    </TouchableOpacity>
+                  </View>
                 </View>
-                <View style={{ flexDirection:'row', gap:8 }}>
-                  <TouchableOpacity onPress={() => { setEditing(card); setFormQ(card.question); setFormA(card.answer) }} hitSlop={{ top:8, bottom:8, left:8, right:8 }} style={{ width:32, height:32, borderRadius:9, backgroundColor: c.elevated, borderWidth:1, borderColor:c.border, alignItems:'center', justifyContent:'center' }}>
-                    <Ionicons name="pencil" size={13} color={c.t2} />
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleDelete(card.id)} hitSlop={{ top:8, bottom:8, left:8, right:8 }} style={{ width:32, height:32, borderRadius:9, backgroundColor: c.surface, borderWidth:1, borderColor:c.border, alignItems:'center', justifyContent:'center' }}>
-                    <Ionicons name="trash-outline" size={13} color={c.error} />
-                  </TouchableOpacity>
+                <View style={{ alignItems:'center', gap:10, paddingVertical: 4 }}>
+                  <View style={{ alignItems:'center', gap:6 }}>
+                    <Text style={{ fontSize:10, fontWeight:'700', color:c.accent, letterSpacing:1.2, textTransform:'uppercase' }}>Question</Text>
+                    <Text style={{ fontSize:15, fontWeight:'600', color:c.t1, textAlign:'center', lineHeight:22 }}>{card.question}</Text>
+                  </View>
+                  <View style={{ width:28, height:1, backgroundColor:c.border, marginVertical:2 }} />
+                  <View style={{ alignItems:'center', gap:6 }}>
+                    <Text style={{ fontSize:10, fontWeight:'700', color:c.t3, letterSpacing:1.2, textTransform:'uppercase' }}>Answer</Text>
+                    <Text style={{ fontSize:13, color:c.t2, textAlign:'center', lineHeight:20 }}>{card.answer}</Text>
+                  </View>
                 </View>
+                <Text style={{ fontSize:10, color:c.t3, textAlign:'center', marginTop:8 }}>← swipe to delete</Text>
               </View>
-          <View style={{ alignItems:'center', gap:10, paddingVertical: 4 }}>
-                <View style={{ alignItems:'center', gap:6 }}>
-                  <Text style={{ fontSize:10, fontWeight:'700', color:c.accent, letterSpacing:1.2, textTransform:'uppercase' }}>Question</Text>
-                  <Text style={{ fontSize:15, fontWeight:'600', color:c.t1, textAlign:'center', lineHeight:22 }}>{card.question}</Text>
-                </View>
-                <View style={{ width:28, height:1, backgroundColor:c.border, marginVertical:2 }} />
-                <View style={{ alignItems:'center', gap:6 }}>
-                  <Text style={{ fontSize:10, fontWeight:'700', color:c.t3, letterSpacing:1.2, textTransform:'uppercase' }}>Answer</Text>
-                  <Text style={{ fontSize:13, color:c.t2, textAlign:'center', lineHeight:20 }}>{card.answer}</Text>
-                </View>
-              </View>
-            </View>
+            </SwipeableRow>
           )}
         />
         )})()
       }
+
+      {/* Import modal */}
+      <Modal visible={showImport} transparent animationType="fade" onRequestClose={() => setShowImport(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+          <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 20, padding: 24, width: '100%', maxHeight: '85%' }}>
+            <Text style={{ fontSize: 16, fontWeight: '600', color: c.t1, marginBottom: 8 }}>Import cards from text</Text>
+            <Text style={{ fontSize: 11, color: c.t2, marginBottom: 10 }}>One per line: question | answer — Tab or " - " also works.</Text>
+            <View style={{ backgroundColor: c.elevated, borderWidth:1, borderColor:c.border, borderRadius:8, padding:10, marginBottom:12 }}>
+              <Text style={{ fontSize:10, color:c.t3, lineHeight:14 }}>What is closure? | A function with preserved lexical scope{'\n'}CAP theorem? | Consistency, Availability...</Text>
+            </View>
+            <TextInput
+              value={importText}
+              onChangeText={setImportText}
+              placeholder={"What is React? | A JS library for UI\nExplain memoization | ..."}
+              placeholderTextColor={c.t3}
+              multiline
+              style={{ backgroundColor: c.elevated, borderColor: c.border, borderWidth:1, borderRadius:10, padding:12, color:c.t1, fontSize:13, minHeight:120, textAlignVertical:'top', marginBottom:12 }}
+              autoFocus
+            />
+            {importText.trim().length > 0 && (
+              <View style={{ marginBottom:12 }}>
+                <Text style={{ fontSize:12, color: importParsed.valid.length ? '#34D399' : c.t3, marginBottom:6 }}>{importParsed.valid.length} valid · {importParsed.errors.length} errors</Text>
+                {importParsed.errors.length > 0 && (
+                  <View style={{ backgroundColor: c.errorMuted, borderRadius:8, padding:8, marginBottom:6 }}>
+                    {importParsed.errors.slice(0,3).map((e,i) => <Text key={i} style={{ color:c.error, fontSize:11 }}>Line {e.line}: {e.reason}</Text>)}
+                    {importParsed.errors.length > 3 && <Text style={{ color:c.error, fontSize:11 }}>+ {importParsed.errors.length -3} more</Text>}
+                  </View>
+                )}
+              </View>
+            )}
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+              <TouchableOpacity onPress={() => setShowImport(false)} style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
+                <Text style={{ color: c.t2, fontSize: 14 }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleImport}
+                disabled={importParsed.valid.length === 0 || submitting}
+                style={{ backgroundColor: c.accent, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10, opacity: importParsed.valid.length === 0 || submitting ? 0.4 : 1 }}
+              >
+                <Text style={{ color: '#fff', fontWeight: '600', fontSize: 14 }}>{submitting ? 'Importing…' : `Import ${importParsed.valid.length ? importParsed.valid.length : ''}`.trim()}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* Create modal */}
       <Modal visible={showCreate} transparent animationType="fade" onRequestClose={() => setShowCreate(false)}>
@@ -210,10 +344,10 @@ export default function TopicDetail() {
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleCreate}
-                disabled={!formQ.trim() || !formA.trim()}
-                style={{ backgroundColor: c.accent, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10, opacity: !formQ.trim() || !formA.trim() ? 0.4 : 1 }}
+                disabled={!formQ.trim() || !formA.trim() || submitting}
+                style={{ backgroundColor: c.accent, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10, opacity: !formQ.trim() || !formA.trim() || submitting ? 0.4 : 1 }}
               >
-                <Text style={{ color: '#fff', fontWeight: '600', fontSize: 14 }}>Add Card</Text>
+                <Text style={{ color: '#fff', fontWeight: '600', fontSize: 14 }}>{submitting ? 'Adding…' : 'Add Card'}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -235,17 +369,17 @@ export default function TopicDetail() {
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleUpdate}
-                disabled={!formQ.trim() || !formA.trim()}
-                style={{ backgroundColor: c.accent, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10, opacity: !formQ.trim() || !formA.trim() ? 0.4 : 1 }}
+                disabled={!formQ.trim() || !formA.trim() || submitting}
+                style={{ backgroundColor: c.accent, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10, opacity: !formQ.trim() || !formA.trim() || submitting ? 0.4 : 1 }}
               >
-                <Text style={{ color: '#fff', fontWeight: '600', fontSize: 14 }}>Save</Text>
+                <Text style={{ color: '#fff', fontWeight: '600', fontSize: 14 }}>{submitting ? 'Saving…' : 'Save'}</Text>
               </TouchableOpacity>
             </View>
           </View>
         </View>
       </Modal>
 
-      {/* Bottom bar — thumb zone: Back + Study + Add */}
+      {/* Bottom bar — thumb zone: Back + Study + Add + Import */}
       <View
         style={{
           position: 'absolute',
@@ -258,7 +392,6 @@ export default function TopicDetail() {
           flexDirection: 'row', alignItems: 'center', gap: 12,
         }}
       >
-        {/* Study — primary, rộng, dễ bấm bằng ngón cái */}
         <TouchableOpacity
           onPress={() => flashcards.length > 0 && router.push(`/study/${topicId}`)}
           disabled={flashcards.length === 0}
@@ -276,7 +409,18 @@ export default function TopicDetail() {
           <Text style={{ color: flashcards.length > 0 ? '#fff' : c.t3, fontWeight:'700', fontSize:14 }}>Study {flashcards.length > 0 ? `· ${flashcards.length}` : ''}</Text>
         </TouchableOpacity>
 
-        {/* Add — nổi hơn, không mờ */}
+        <TouchableOpacity
+          onPress={() => { setImportText(''); setShowImport(true) }}
+          activeOpacity={0.85}
+          style={{
+            width: 48, height: 48, borderRadius: 12,
+            backgroundColor: c.surface, borderWidth:1, borderColor:c.border,
+            alignItems:'center', justifyContent:'center',
+          }}
+        >
+          <Ionicons name="download-outline" size={18} color={c.t2} />
+        </TouchableOpacity>
+
         <TouchableOpacity
           onPress={() => { setFormQ(''); setFormA(''); setShowCreate(true) }}
           activeOpacity={0.85}
@@ -285,10 +429,6 @@ export default function TopicDetail() {
             backgroundColor: flashcards.length === 0 ? c.accent : c.accentMuted,
             borderWidth:1, borderColor: flashcards.length === 0 ? c.accent : c.accent+'22',
             alignItems:'center', justifyContent:'center',
-            shadowColor: flashcards.length === 0 ? c.accent : 'transparent',
-            shadowOpacity: flashcards.length === 0 ? 0.25 : 0,
-            shadowRadius: 8,
-            elevation: flashcards.length === 0 ? 4 : 0,
           }}
         >
           <Ionicons name="add" size={22} color={flashcards.length === 0 ? '#fff' : c.accent} />

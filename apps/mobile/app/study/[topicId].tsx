@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Animated, Easing, StyleSheet, View, Text, TouchableOpacity, ActivityIndicator } from 'react-native'
+import { Animated, Easing, StyleSheet, View, Text, TouchableOpacity, ActivityIndicator, Modal, TextInput } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { router, useLocalSearchParams } from 'expo-router'
@@ -7,6 +7,8 @@ import { useAppStore } from '@/store'
 import { flashcardsApi } from '@/api/flashcards'
 import { topicsApi } from '@/api/topics'
 import { useColors } from '@/lib/colors'
+import { useToast } from '@/hooks/useToast'
+import { Toast } from '@/components/Toast'
 import type { Flashcard, ReviewRating, User } from '@flashlearn/shared-types'
 
 const RATINGS: { label: string; value: ReviewRating; bg: string; text: string }[] = [
@@ -21,6 +23,7 @@ export default function Study() {
   const user = useAppStore((s: { user: User | null }) => s.user)
   const c    = useColors()
   const insets = useSafeAreaInsets()
+  const { toast: toastMsg, show: showToast } = useToast()
 
   const [topicName, setTopicName] = useState('')
   const [cards, setCards]           = useState<Flashcard[]>([])
@@ -31,6 +34,9 @@ export default function Study() {
   const [loading, setLoading]       = useState(true)
   const [error, setError]           = useState<string | null>(null)
   const [ratingCounts, setRatingCounts] = useState({ again: 0, hard: 0, good: 0, easy: 0 })
+  const [editing, setEditing] = useState(false)
+  const [formQ, setFormQ] = useState('')
+  const [formA, setFormA] = useState('')
 
   const flipAnim = useRef(new Animated.Value(1)).current
 
@@ -74,6 +80,16 @@ export default function Study() {
     else { setIndex(next); flipAnim.setValue(1); setShowingBack(false); setRevealed(false) }
   }
 
+  const handleEditSave = async () => {
+    if (!formQ.trim() || !formA.trim()) return
+    try {
+      const updated = await flashcardsApi.update(cards[index].id, formQ.trim(), formA.trim())
+      setCards(prev => prev.map((x, i) => i === index ? updated : x))
+      setEditing(false)
+      showToast('Card updated')
+    } catch { showToast('Failed to update', 'error') }
+  }
+
   if (!user) return null
 
   if (loading) return <View style={[s.center, { backgroundColor: c.bg }]}><ActivityIndicator size="large" color={c.accent} /></View>
@@ -113,7 +129,7 @@ export default function Study() {
 
   return (
     <SafeAreaView style={[s.screen, { backgroundColor: c.bg }]} edges={['top', 'bottom']}>
-      {/* Header — pill back, không chèn tai thỏ */}
+      {/* Header */}
       <View style={[s.header, { borderBottomColor: c.border, paddingTop: 12 + insets.top, paddingBottom: 12 }]}>
         <TouchableOpacity
           onPress={() => router.back()}
@@ -126,6 +142,12 @@ export default function Study() {
           <Text style={{ color: c.t3, fontSize: 13 }} numberOfLines={1}>{topicName || 'Study'}</Text>
           <Text style={{ color: c.t3, fontSize: 13 }}>{index + 1} / {cards.length}</Text>
         </View>
+        <TouchableOpacity
+          onPress={() => { setFormQ(card.question); setFormA(card.answer); setEditing(true) }}
+          style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: c.elevated, borderWidth:1, borderColor:c.border, alignItems:'center', justifyContent:'center' }}
+        >
+          <Ionicons name="pencil" size={14} color={c.t2} />
+        </TouchableOpacity>
       </View>
       {/* Progress */}
       <View style={[s.track, { backgroundColor: c.border }]}>
@@ -137,6 +159,9 @@ export default function Study() {
           <Animated.View style={[s.card, { backgroundColor: showingBack ? c.elevated : c.surface, borderColor: c.border, transform: [{ scaleX: flipAnim }] }]}>
             {showingBack ? (
               <>
+                <TouchableOpacity onPress={() => { setFormQ(card.question); setFormA(card.answer); setEditing(true) }} style={{ position:'absolute', top:12, right:12, width:32, height:32, borderRadius:9, backgroundColor: c.surface, borderWidth:1, borderColor:c.border, alignItems:'center', justifyContent:'center' }}>
+                  <Ionicons name="pencil" size={13} color={c.t2} />
+                </TouchableOpacity>
                 <Text style={[s.answerLabel, { color: c.accent }]}>ANSWER</Text>
                 <Text style={[s.mainText, { color: c.t2 }]}>{card.answer}</Text>
                 <Text style={[s.hint, { color: c.t3 }]}>tap to flip ↻</Text>
@@ -165,6 +190,27 @@ export default function Study() {
           </View>
         )}
       </View>
+
+      <Modal visible={editing} transparent animationType="fade" onRequestClose={() => setEditing(false)}>
+        <View style={{ flex:1, backgroundColor:'rgba(0,0,0,0.6)', justifyContent:'center', alignItems:'center', padding:20 }}>
+          <View style={{ backgroundColor: c.surface, borderWidth:1, borderColor:c.border, borderRadius:20, padding:24, width:'100%' }}>
+            <Text style={{ fontSize:16, fontWeight:'600', color:c.t1, marginBottom:16 }}>Edit Card</Text>
+            <Text style={{ fontSize:12, color:c.t2, marginBottom:6 }}>Question</Text>
+            <TextInput value={formQ} onChangeText={setFormQ} placeholderTextColor={c.t3} multiline style={{ backgroundColor:c.elevated, borderWidth:1, borderColor:c.border, borderRadius:10, padding:12, color:c.t1, minHeight:76, textAlignVertical:'top', marginBottom:12 }} />
+            <Text style={{ fontSize:12, color:c.t2, marginBottom:6 }}>Answer</Text>
+            <TextInput value={formA} onChangeText={setFormA} placeholderTextColor={c.t3} multiline style={{ backgroundColor:c.elevated, borderWidth:1, borderColor:c.border, borderRadius:10, padding:12, color:c.t1, minHeight:76, textAlignVertical:'top', marginBottom:16 }} />
+            <View style={{ flexDirection:'row', justifyContent:'flex-end', gap:10 }}>
+              <TouchableOpacity onPress={() => setEditing(false)} style={{ paddingHorizontal:16, paddingVertical:10 }}>
+                <Text style={{ color:c.t2 }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleEditSave} disabled={!formQ.trim() || !formA.trim()} style={{ backgroundColor:c.accent, paddingHorizontal:16, paddingVertical:10, borderRadius:10, opacity: !formQ.trim() || !formA.trim() ? 0.4 : 1 }}>
+                <Text style={{ color:'#fff', fontWeight:'600' }}>Save</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+      {toastMsg && <Toast text={toastMsg.text} type={toastMsg.type} />}
     </SafeAreaView>
   )
 }

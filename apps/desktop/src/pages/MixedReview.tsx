@@ -135,19 +135,18 @@ export default function MixedReview() {
     const total     = [...selected].reduce((s, id) => s + (cardCounts[id] ?? 0), 0)
 
     return (
-      <div className="w-full max-w-3xl lg:max-w-5xl mx-auto p-6 md:p-8 lg:p-10 space-y-8">
-        <div className="flex justify-between items-center">
-          <button onClick={() => navigate('/')} className="text-xs" style={{ color: 'rgb(var(--fl-t3))' }}>← Home</button>
+      <div className="w-full max-w-5xl xl:max-w-6xl mx-auto px-8 py-8 space-y-6">
+        {/* ── Page header ── */}
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'rgb(var(--fl-t1))' }}>Mixed Review</h1>
+            <p className="text-sm mt-1" style={{ color: 'rgb(var(--fl-t2))' }}>Pick topics to mix into one session.</p>
+          </div>
           {!loadingTopics && withCards.length > 0 && (
-            <button onClick={toggleAll} className="text-xs font-medium transition-colors" style={{ color: 'rgb(var(--fl-accent))' }}>
+            <button onClick={toggleAll} className="shrink-0 text-sm font-medium px-4 py-2 rounded-xl border transition-colors" style={{ color: 'rgb(var(--fl-accent))', borderColor: 'rgb(var(--fl-border) / 0.10)', background: 'rgb(var(--fl-surface))' }}>
               {allSel ? 'Deselect all' : 'Select all'}
             </button>
           )}
-        </div>
-
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight" style={{ color: 'rgb(var(--fl-t1))' }}>Mixed Review</h1>
-          <p className="text-sm mt-2 leading-relaxed" style={{ color: 'rgb(var(--fl-t2))' }}>Build your session — pick topics you want to mix. Tap pills to add.</p>
         </div>
 
         {error && <div className="px-4 py-3 rounded-xl text-sm border" style={{ background: 'rgba(239,68,68,0.07)', borderColor: 'rgba(239,68,68,0.15)', color: '#F87171' }}>{error}</div>}
@@ -209,21 +208,48 @@ export default function MixedReview() {
   }
 
   // ── Done ────────────────────────────────────────────────────
-  if (done) return (
-    <div className="flex flex-col items-center justify-center h-full p-8 text-center">
-      <h2 className="text-2xl font-semibold mb-2" style={{ color: 'rgb(var(--fl-t1))' }}>Session complete</h2>
-      <p className="text-sm mb-6" style={{ color: 'rgb(var(--fl-t2))' }}>{cards.length} {cards.length === 1 ? 'card' : 'cards'} reviewed</p>
-      <div className="flex gap-6 mb-10">
-        <div className="text-center"><p className="text-xl font-bold" style={{ color: '#34D399' }}>{ratingCounts.good + ratingCounts.easy}</p><p className="text-xs mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>Good + Easy</p></div>
-        <div className="text-center"><p className="text-xl font-bold" style={{ color: '#FCD34D' }}>{ratingCounts.hard}</p><p className="text-xs mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>Hard</p></div>
-        <div className="text-center"><p className="text-xl font-bold" style={{ color: '#F87171' }}>{ratingCounts.again}</p><p className="text-xs mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>Again</p></div>
+  if (done) {
+    const total = cards.length
+    const bars = [
+      { label: 'Good + Easy', count: ratingCounts.good + ratingCounts.easy, color: '#34D399', bg: 'rgba(52,211,153,0.10)' },
+      { label: 'Hard',        count: ratingCounts.hard,                     color: '#F59E0B', bg: 'rgba(245,158,11,0.10)' },
+      { label: 'Again',       count: ratingCounts.again,                    color: '#F87171', bg: 'rgba(248,113,113,0.10)' },
+    ]
+    return (
+      <div className="flex flex-col items-center justify-center h-full p-8 text-center">
+        <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6" style={{ background: 'rgba(52,211,153,0.12)', border: '2px solid rgba(52,211,153,0.24)' }}>
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#34D399" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+        </div>
+        <h2 className="text-2xl font-bold tracking-tight mb-1.5" style={{ color: 'rgb(var(--fl-t1))' }}>All caught up</h2>
+        <p className="text-sm mb-8 max-w-xs leading-relaxed" style={{ color: 'rgb(var(--fl-t2))' }}>
+          You reviewed {total} {total === 1 ? 'card' : 'cards'} across your mixed session.
+        </p>
+        <div className="w-full max-w-sm space-y-3 mb-8">
+          {bars.map(({ label, count, color, bg }) => (
+            <div key={label}>
+              <div className="flex justify-between mb-1.5">
+                <span className="text-xs font-medium" style={{ color: 'rgb(var(--fl-t2))' }}>{label}</span>
+                <span className="text-xs font-semibold tabular-nums" style={{ color }}>{count} / {total}</span>
+              </div>
+              <div className="h-2 rounded-full overflow-hidden" style={{ background: bg }}>
+                <div className="h-2 rounded-full transition-all duration-500" style={{ width: total > 0 ? `${(count / total) * 100}%` : '0%', background: color }} />
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="flex gap-3">
+          <button onClick={() => navigate('/')} className="px-5 py-2.5 rounded-xl text-sm font-medium transition-colors" style={{ background: 'rgb(var(--fl-elev))', border: '1px solid rgb(var(--fl-border) / 0.10)', color: 'rgb(var(--fl-t2))' }}>
+            Take a break
+          </button>
+          <button onClick={() => { setPhase('select'); setDone(false); setRatingCounts({ again: 0, hard: 0, good: 0, easy: 0 }) }} className="px-5 py-2.5 rounded-xl text-sm font-medium text-white transition-colors hover:brightness-110" style={{ background: 'rgb(var(--fl-accent))', boxShadow: '0 4px 16px rgba(99,102,241,0.30)' }}>
+            New Session
+          </button>
+        </div>
       </div>
-      <div className="flex gap-3">
-        <button onClick={() => { setPhase('select'); setRatingCounts({ again: 0, hard: 0, good: 0, easy: 0 }) }} className="px-5 py-2.5 rounded-xl text-sm font-medium text-white" style={{ background: 'rgb(var(--fl-accent))' }}>New Session</button>
-        <button onClick={() => navigate('/')} className="px-5 py-2.5 rounded-xl text-sm font-medium" style={{ background: 'rgb(var(--fl-elev))', color: 'rgb(var(--fl-t2))' }}>Home</button>
-      </div>
-    </div>
-  )
+    )
+  }
 
   // ── Study ───────────────────────────────────────────────────
   const card = cards[index]
