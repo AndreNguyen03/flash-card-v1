@@ -117,6 +117,21 @@ export default function Settings() {
         </View>
       </View>
 
+      {/* Sync with Desktop */}
+      <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 16, padding: 20, marginBottom: 12 }}>
+        <Text style={{ fontSize: 14, fontWeight: '600', color: c.t1, marginBottom: 4 }}>Sync with Desktop</Text>
+        <Text style={{ fontSize: 12, color: c.t2, lineHeight: 18, marginBottom: 16 }}>
+          Scan the QR code from FlashLearn Desktop to sync your flashcards instantly.
+        </Text>
+        <TouchableOpacity
+          onPress={() => router.push('/qr-scan' as never)}
+          disabled={busy}
+          style={{ backgroundColor: c.accent, paddingVertical: 12, borderRadius: 10, alignItems: 'center', opacity: busy ? 0.5 : 1 }}
+        >
+          <Text style={{ color: '#fff', fontWeight: '600', fontSize: 13 }}>Scan Desktop QR</Text>
+        </TouchableOpacity>
+      </View>
+
       {/* Account */}
       <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 16, padding: 20 }}>
         <Text style={{ fontSize: 14, fontWeight: '600', color: c.t1, marginBottom: 16 }}>Account</Text>

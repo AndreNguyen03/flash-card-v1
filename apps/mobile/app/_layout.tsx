@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { Stack, useRouter, useSegments } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
-import { useColors, useIsDark } from '../src/lib/colors'
+import { useIsDark } from '../src/lib/colors'
 import { supabase } from '../src/lib/supabase'
 import { useAppStore } from '../src/store'
 import { mapSupabaseUser } from '../src/features/auth/authApi'
@@ -30,7 +30,6 @@ function AuthGuard() {
 }
 
 export default function RootLayout() {
-  const c = useColors()
   const isDark = useIsDark()
   const setUser = useAppStore((s) => s.setUser)
   const setSessionLoading = useAppStore((s) => s.setSessionLoading)
@@ -76,6 +75,11 @@ export default function RootLayout() {
         <Stack.Screen name="study/due" />
         <Stack.Screen name="study/mixed" />
         <Stack.Screen name="study/weak" />
+        <Stack.Screen name="search" />
+        <Stack.Screen
+          name="qr-scan"
+          options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', gestureEnabled: false }}
+        />
       </Stack>
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </SafeAreaProvider>
