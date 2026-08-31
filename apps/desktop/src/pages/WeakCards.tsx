@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 import { useAppStore } from '../store'
 import { flashcardsApi } from '../api/flashcards'
 import type { Flashcard, ReviewRating } from '@flashlearn/shared-types'
@@ -29,6 +30,7 @@ export default function WeakCards() {
   const [done, setDone]               = useState(false)
   const [loading, setLoading]         = useState(true)
   const [error, setError]             = useState<string | null>(null)
+  const [ratingCounts, setRatingCounts] = useState({ again: 0, hard: 0, good: 0, easy: 0 })
 
   const load = useCallback(async () => {
     if (!user) return
@@ -65,8 +67,18 @@ export default function WeakCards() {
     if (flipState !== 'idle') return
     try { await flashcardsApi.review(cards[index], rating) } catch { /* non-fatal */ }
     const next = index + 1
-    if (next >= cards.length) setDone(true)
+    setRatingCounts(prev => ({ ...prev, [rating]: prev[rating] + 1 }))
+    if (next >= cards.length) { setDone(true); toast.success('Session complete', { description: `${cards.length} ${cards.length === 1 ? 'card' : 'cards'} reviewed` }) }
     else { setIndex(next); setShowingBack(false); setRevealed(false); setFlipState('idle') }
+  }
+
+  const handleSkip = () => {
+    if (cards.length <= 1 || flipState !== 'idle') return
+    const updated = [...cards]
+    const [skipped] = updated.splice(index, 1)
+    const nextIdx = index >= updated.length ? 0 : index
+    updated.push(skipped)
+    setCards(updated); setIndex(nextIdx); setShowingBack(false); setRevealed(false); setFlipState('idle')
   }
 
   if (!user) return null
@@ -84,9 +96,14 @@ export default function WeakCards() {
   if (done) return (
     <div className="flex flex-col items-center justify-center h-full p-8 text-center">
       <h2 className="text-2xl font-semibold mb-2" style={{ color: 'rgb(var(--fl-t1))' }}>Session complete</h2>
-      <p className="text-sm mb-10" style={{ color: 'rgb(var(--fl-t2))' }}>{cards.length} {cards.length === 1 ? 'card' : 'cards'} reviewed</p>
+      <p className="text-sm mb-6" style={{ color: 'rgb(var(--fl-t2))' }}>{cards.length} {cards.length === 1 ? 'card' : 'cards'} reviewed</p>
+      <div className="flex gap-6 mb-10">
+        <div className="text-center"><p className="text-xl font-bold" style={{ color: '#34D399' }}>{ratingCounts.good + ratingCounts.easy}</p><p className="text-xs mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>Good + Easy</p></div>
+        <div className="text-center"><p className="text-xl font-bold" style={{ color: '#FCD34D' }}>{ratingCounts.hard}</p><p className="text-xs mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>Hard</p></div>
+        <div className="text-center"><p className="text-xl font-bold" style={{ color: '#F87171' }}>{ratingCounts.again}</p><p className="text-xs mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>Again</p></div>
+      </div>
       <div className="flex gap-3">
-        <button onClick={load} className="px-5 py-2.5 rounded-xl text-sm font-medium text-white" style={{ background: 'rgb(var(--fl-accent))' }}>Review Again</button>
+        <button onClick={() => { load(); setRatingCounts({ again: 0, hard: 0, good: 0, easy: 0 }) }} className="px-5 py-2.5 rounded-xl text-sm font-medium text-white" style={{ background: 'rgb(var(--fl-accent))' }}>Review Again</button>
         <button onClick={() => navigate('/')} className="px-5 py-2.5 rounded-xl text-sm font-medium" style={{ background: 'rgb(var(--fl-elev))', color: 'rgb(var(--fl-t2))' }}>Home</button>
       </div>
     </div>
@@ -106,7 +123,8 @@ export default function WeakCards() {
         <h1 className="text-lg font-semibold" style={{ color: 'rgb(var(--fl-t1))' }}>Weak Cards</h1>
         <span className="text-xs font-medium" style={{ color: '#F87171' }}>{rate}% error rate</span>
       </div>
-      <p className="text-xs mb-4" style={{ color: 'rgb(var(--fl-t3))' }}>{cards.length} cards · sorted by highest error rate</p>
+      <p className="text-xs mb-1" style={{ color: 'rgb(var(--fl-t3))' }}>{cards.length} cards · sorted by highest error rate</p>
+      <p className="text-xs mb-4" style={{ color: 'rgb(var(--fl-t3))' }}>Cards where you answered wrong more than 30% of the time appear here.</p>
       <div className="h-px mb-8 shrink-0 rounded-full overflow-hidden" style={{ background: 'rgb(var(--fl-border) / 0.12)' }}>
         <div className="h-full rounded-full transition-all duration-300" style={{ width: `${progress}%`, background: '#F87171' }} />
       </div>
@@ -121,15 +139,24 @@ export default function WeakCards() {
         >
           <div className="absolute inset-0 flex flex-col items-center justify-center px-10 py-12 border" style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.10)', borderRadius: '16px', boxShadow: '0 0 0 1px rgba(99,102,241,0.08), 0 8px 32px rgba(0,0,0,0.28), 0 0 48px rgba(99,102,241,0.10)', backfaceVisibility: 'hidden' }}>
             <p className="text-xl font-semibold leading-relaxed text-center whitespace-pre-wrap" style={{ color: 'rgb(var(--fl-t1))' }}>{card.question}</p>
-            <p className="absolute bottom-5 text-[10px] font-medium uppercase tracking-wide" style={{ color: '#8B919E' }}>{revealed ? 'Space để lật' : 'Space để hiện đáp án · 1-4'}</p>
+            <p className="absolute bottom-5 text-[10px] font-medium uppercase tracking-wide" style={{ color: '#8B919E' }}>{revealed ? 'Space to flip ↻' : 'Space to reveal · 1-4 to rate'}</p>
           </div>
           <div className="absolute inset-0 flex flex-col items-center justify-center px-10 py-12 border" style={{ background: 'rgb(var(--fl-elev))', borderColor: 'rgb(var(--fl-border) / 0.10)', borderRadius: '16px', boxShadow: '0 0 0 1px rgba(99,102,241,0.08), 0 8px 32px rgba(0,0,0,0.28), 0 0 48px rgba(99,102,241,0.10)', backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}>
             <p className="absolute top-5 text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: 'rgb(var(--fl-accent))' }}>Answer</p>
             <p className="text-base font-normal leading-relaxed text-center whitespace-pre-wrap" style={{ color: 'rgb(var(--fl-t2))' }}>{card.answer}</p>
-            <p className="absolute bottom-5 text-[10px] font-medium uppercase tracking-wide" style={{ color: '#8B919E' }}>Space để lật lại</p>
+            <p className="absolute bottom-5 text-[10px] font-medium uppercase tracking-wide" style={{ color: '#8B919E' }}>Space to flip back ↻</p>
           </div>
         </div>
       </div>
+      {cards.length > 1 && (
+        <div className="flex justify-center mb-2 shrink-0">
+          <button onClick={handleSkip} className="text-xs transition-colors" style={{ color: 'rgb(var(--fl-t3))' }}
+            onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = 'rgb(var(--fl-t2))' }}
+            onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = 'rgb(var(--fl-t3))' }}>
+            Skip →
+          </button>
+        </div>
+      )}
       {revealed ? (
         <div className="grid grid-cols-4 gap-3 shrink-0">
           {RATINGS.map(({ label, value, bg, hover, text, k, border }) => (

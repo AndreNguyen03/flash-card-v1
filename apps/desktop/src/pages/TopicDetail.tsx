@@ -1,11 +1,22 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Layers, Play, Plus, Search, X } from 'lucide-react'
+import { toast } from 'sonner'
 import { useAppStore } from '../store'
 import { flashcardsApi } from '../api/flashcards'
 import { topicsApi } from '../api/topics'
 import { useRealtimeSync } from '../hooks/useRealtimeSync'
 import type { Flashcard } from '@flashlearn/shared-types'
+
+function masteryInfo(card: Flashcard) {
+  const total = card.correctCount + card.wrongCount
+  if (total === 0)               return { color: '#5A6070', label: 'New' }
+  const err = card.wrongCount / total
+  if (err > 0.5)                 return { color: '#F87171', label: 'Struggling' }
+  if (err > 0.2)                 return { color: '#FCD34D', label: 'Learning' }
+  if (card.reviewLevel >= 5)     return { color: '#818CF8', label: 'Mastered' }
+  return                                { color: '#34D399', label: 'Good' }
+}
 
 const inputStyle = {
   background: 'rgb(var(--fl-elev))',
@@ -97,7 +108,8 @@ export default function TopicDetail() {
     try {
       await flashcardsApi.create(user.id, topicId, formQ.trim(), formA.trim())
       setFormQ(''); setFormA(''); setShowCreate(false); await load()
-    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to create') }
+      toast.success('Card created')
+    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to create'); toast.error('Failed to create card') }
   }
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -105,12 +117,13 @@ export default function TopicDetail() {
     try {
       await flashcardsApi.update(editing.id, formQ.trim(), formA.trim())
       setEditing(null); setFormQ(''); setFormA(''); await load()
-    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to update') }
+      toast.success('Card updated')
+    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to update'); toast.error('Failed to update card') }
   }
   const handleDelete = async () => {
     if (!deleting) return
-    try { await flashcardsApi.delete(deleting.id); setDeleting(null); await load() }
-    catch (err) { setError(err instanceof Error ? err.message : 'Failed to delete'); setDeleting(null) }
+    try { await flashcardsApi.delete(deleting.id); setDeleting(null); await load(); toast.success('Card deleted') }
+    catch (err) { setError(err instanceof Error ? err.message : 'Failed to delete'); setDeleting(null); toast.error('Failed to delete card') }
   }
 
   if (!user) return null
@@ -224,7 +237,10 @@ export default function TopicDetail() {
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = 'rgb(var(--fl-border) / 0.08)'; (e.currentTarget as HTMLElement).style.boxShadow = '0 1px 3px rgba(0,0,0,0.06)' }}
             >
               <div className="flex items-center justify-between mb-4">
-                <span className="text-[11px] font-semibold tracking-widest px-2 py-1 rounded-full" style={{ background: 'rgb(var(--fl-elev))', border: '1px solid rgb(var(--fl-border) / 0.06)', color: 'rgb(var(--fl-t3))' }}>#{String(idx + 1).padStart(2, '0')}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-semibold tracking-widest px-2 py-1 rounded-full" style={{ background: 'rgb(var(--fl-elev))', border: '1px solid rgb(var(--fl-border) / 0.06)', color: 'rgb(var(--fl-t3))' }}>#{String(idx + 1).padStart(2, '0')}</span>
+                  {(() => { const m = masteryInfo(card); return <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full" style={{ background: m.color + '18', color: m.color }}>{m.label}</span> })()}
+                </div>
                 <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-100">
                   <button
                     onClick={() => { setEditing(card); setFormQ(card.question); setFormA(card.answer) }}

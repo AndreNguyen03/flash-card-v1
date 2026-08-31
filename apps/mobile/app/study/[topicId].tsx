@@ -30,6 +30,7 @@ export default function Study() {
   const [done, setDone]             = useState(false)
   const [loading, setLoading]       = useState(true)
   const [error, setError]           = useState<string | null>(null)
+  const [ratingCounts, setRatingCounts] = useState({ again: 0, hard: 0, good: 0, easy: 0 })
 
   const flipAnim = useRef(new Animated.Value(1)).current
 
@@ -56,8 +57,18 @@ export default function Study() {
       })
   }
 
+  const handleSkip = () => {
+    if (cards.length <= 1) return
+    const updated = [...cards]
+    const [skipped] = updated.splice(index, 1)
+    const nextIdx = index >= updated.length ? 0 : index
+    updated.push(skipped)
+    setCards(updated); setIndex(nextIdx); flipAnim.setValue(1); setShowingBack(false); setRevealed(false)
+  }
+
   const handleRate = async (rating: ReviewRating) => {
     try { await flashcardsApi.review(cards[index], rating) } catch { /* non-fatal */ }
+    setRatingCounts(prev => ({ ...prev, [rating]: prev[rating] + 1 }))
     const next = index + 1
     if (next >= cards.length) setDone(true)
     else { setIndex(next); flipAnim.setValue(1); setShowingBack(false); setRevealed(false) }
@@ -80,9 +91,14 @@ export default function Study() {
   if (done) return (
     <View style={[s.center, { backgroundColor: c.bg, padding: 32 }]}>
       <Text style={{ fontSize: 24, fontWeight: '700', color: c.t1, marginBottom: 6, letterSpacing: -0.3 }}>Session complete</Text>
-      <Text style={{ color: c.t2, marginBottom: 36, fontSize: 14 }}>{cards.length} {cards.length === 1 ? 'card' : 'cards'} reviewed</Text>
+      <Text style={{ color: c.t2, marginBottom: 20, fontSize: 14 }}>{cards.length} {cards.length === 1 ? 'card' : 'cards'} reviewed</Text>
+      <View style={{ flexDirection: 'row', gap: 28, marginBottom: 32 }}>
+        <View style={{ alignItems: 'center' }}><Text style={{ fontSize: 22, fontWeight: '700', color: '#34D399' }}>{ratingCounts.good + ratingCounts.easy}</Text><Text style={{ fontSize: 11, color: c.t3, marginTop: 3 }}>Good + Easy</Text></View>
+        <View style={{ alignItems: 'center' }}><Text style={{ fontSize: 22, fontWeight: '700', color: '#FCD34D' }}>{ratingCounts.hard}</Text><Text style={{ fontSize: 11, color: c.t3, marginTop: 3 }}>Hard</Text></View>
+        <View style={{ alignItems: 'center' }}><Text style={{ fontSize: 22, fontWeight: '700', color: '#F87171' }}>{ratingCounts.again}</Text><Text style={{ fontSize: 11, color: c.t3, marginTop: 3 }}>Again</Text></View>
+      </View>
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <TouchableOpacity onPress={load} style={{ backgroundColor: c.accent, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 12 }}>
+        <TouchableOpacity onPress={() => { load(); setRatingCounts({ again: 0, hard: 0, good: 0, easy: 0 }) }} style={{ backgroundColor: c.accent, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 12 }}>
           <Text style={{ color: '#fff', fontWeight: '600' }}>Again</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={() => router.back()} style={{ backgroundColor: c.elevated, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: c.border }}>
@@ -134,6 +150,11 @@ export default function Study() {
           </Animated.View>
         </TouchableOpacity>
 
+        {cards.length > 1 && (
+          <TouchableOpacity onPress={handleSkip} style={{ alignItems: 'center', paddingVertical: 6 }}>
+            <Text style={{ fontSize: 12, color: c.t3 }}>Skip →</Text>
+          </TouchableOpacity>
+        )}
         {revealed && (
           <View style={[s.ratings, { paddingBottom: 6 + insets.bottom }]}>
             {RATINGS.map(({ label, value, bg, text }) => (

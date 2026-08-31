@@ -157,6 +157,19 @@ export default function Dashboard() {
             {[1, 2].map((i) => <div key={i} className="rounded-xl border h-24 animate-pulse" style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.08)', borderRadius: '16px' }} />)}
           </div>
         </div>
+      ) : stats && stats.totalTopics === 0 ? (
+        <div className="flex flex-col items-center justify-center flex-1 text-center py-16 px-8 rounded-2xl border" style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.08)', borderStyle: 'dashed', borderRadius: '16px' }}>
+          <div className="w-20 h-20 rounded-2xl flex items-center justify-center mb-5" style={{ background: 'rgba(99,102,241,0.10)', border: '1px solid rgba(99,102,241,0.18)' }}>
+            <span style={{ fontSize: 36 }}>✦</span>
+          </div>
+          <h2 className="text-xl font-semibold mb-2 tracking-tight" style={{ color: 'rgb(var(--fl-t1))' }}>Welcome to FlashLearn</h2>
+          <p className="text-sm mb-8 max-w-sm leading-relaxed" style={{ color: 'rgb(var(--fl-t2))' }}>
+            Create your first topic to start building a flashcard library. Add cards, then study with spaced repetition.
+          </p>
+          <Link to="/topics" className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold text-white" style={{ background: 'rgb(var(--fl-accent))', boxShadow: '0 4px 16px rgba(99,102,241,0.35)' }}>
+            Create your first topic →
+          </Link>
+        </div>
       ) : stats && focus ? (
         <div className="flex-1 flex flex-col gap-5 min-h-0">
           {/* ── 1. PRIMARY FOCUS — to hơn, nổi bật */}

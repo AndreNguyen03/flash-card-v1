@@ -30,6 +30,7 @@ export default function Study() {
   const [done, setDone]             = useState(false)
   const [loading, setLoading]       = useState(true)
   const [error, setError]           = useState<string | null>(null)
+  const [ratingCounts, setRatingCounts] = useState({ again: 0, hard: 0, good: 0, easy: 0 })
 
   const load = useCallback(async () => {
     if (!user || !topicId) return
@@ -73,14 +74,24 @@ export default function Study() {
   const handleRate = async (rating: ReviewRating) => {
     if (flipState !== 'idle') return
     try { await flashcardsApi.review(cards[index], rating) } catch { /* non-fatal */ }
+    setRatingCounts(prev => ({ ...prev, [rating]: prev[rating] + 1 }))
     const next = index + 1
     if (next >= cards.length) {
       setDone(true)
-      toast.success(`Đã lưu ${cards.length} thẻ`, { description: `Hoàn thành ${topicName || 'session'}`, duration: 1800 })
+      toast.success(`Session complete`, { description: `${cards.length} ${cards.length === 1 ? 'card' : 'cards'} reviewed`, duration: 1800 })
     } else {
       setIndex(next); setShowingBack(false); setRevealed(false); setFlipState('idle')
-      if (next % 5 === 0) toast(`Tiến độ ${next}/${cards.length}`, { duration: 1200 })
+      if (next % 5 === 0) toast(`Progress: ${next} / ${cards.length}`, { duration: 1200 })
     }
+  }
+
+  const handleSkip = () => {
+    if (cards.length <= 1 || flipState !== 'idle') return
+    const updated = [...cards]
+    const [skipped] = updated.splice(index, 1)
+    const nextIdx = index >= updated.length ? 0 : index
+    updated.push(skipped)
+    setCards(updated); setIndex(nextIdx); setShowingBack(false); setRevealed(false); setFlipState('idle')
   }
 
   if (!user) return null
@@ -97,9 +108,14 @@ export default function Study() {
   if (done) return (
     <div className="flex flex-col items-center justify-center h-full p-8 text-center">
       <h2 className="text-2xl font-semibold mb-2" style={{ color: 'rgb(var(--fl-t1))' }}>Session complete</h2>
-      <p className="text-sm mb-10" style={{ color: 'rgb(var(--fl-t2))' }}>{cards.length} {cards.length === 1 ? 'card' : 'cards'} reviewed</p>
+      <p className="text-sm mb-6" style={{ color: 'rgb(var(--fl-t2))' }}>{cards.length} {cards.length === 1 ? 'card' : 'cards'} reviewed</p>
+      <div className="flex gap-6 mb-10">
+        <div className="text-center"><p className="text-xl font-bold" style={{ color: '#34D399' }}>{ratingCounts.good + ratingCounts.easy}</p><p className="text-xs mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>Good + Easy</p></div>
+        <div className="text-center"><p className="text-xl font-bold" style={{ color: '#FCD34D' }}>{ratingCounts.hard}</p><p className="text-xs mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>Hard</p></div>
+        <div className="text-center"><p className="text-xl font-bold" style={{ color: '#F87171' }}>{ratingCounts.again}</p><p className="text-xs mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>Again</p></div>
+      </div>
       <div className="flex gap-3">
-        <button onClick={() => { setIndex(0); setShowingBack(false); setRevealed(false); setFlipState('idle'); setDone(false) }} className="px-5 py-2.5 rounded-xl text-sm font-medium text-white" style={{ background: 'rgb(var(--fl-accent))' }}>Study Again</button>
+        <button onClick={() => { setIndex(0); setShowingBack(false); setRevealed(false); setFlipState('idle'); setDone(false); setRatingCounts({ again: 0, hard: 0, good: 0, easy: 0 }) }} className="px-5 py-2.5 rounded-xl text-sm font-medium text-white" style={{ background: 'rgb(var(--fl-accent))' }}>Study Again</button>
         <button onClick={() => navigate(`/topics/${topicId}`)} className="px-5 py-2.5 rounded-xl text-sm font-medium transition-all duration-100" style={{ background: 'rgb(var(--fl-elev))', color: 'rgb(var(--fl-t2))' }}>Back to Topic</button>
       </div>
     </div>
@@ -123,7 +139,7 @@ export default function Study() {
       </div>
 
       <div className="mb-2 flex justify-between items-center">
-        <span className="text-[11px] font-medium" style={{ color: 'rgb(var(--fl-t3))' }}>{index + 1} / {cards.length} · còn {cards.length - index - 1} thẻ</span>
+        <span className="text-[11px] font-medium" style={{ color: 'rgb(var(--fl-t3))' }}>{index + 1} / {cards.length} · {cards.length - index - 1} remaining</span>
         <span className="text-[11px]" style={{ color: 'rgb(var(--fl-t3))' }}>{Math.round(progress)}%</span>
       </div>
       <Progress value={progress} className="mb-8" />
@@ -189,6 +205,17 @@ export default function Study() {
           </div>
         </div>
       </div>
+
+      {/* Skip */}
+      {cards.length > 1 && (
+        <div className="flex justify-center mb-3 shrink-0">
+          <button onClick={handleSkip} className="text-xs transition-colors" style={{ color: 'rgb(var(--fl-t3))' }}
+            onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = 'rgb(var(--fl-t2))' }}
+            onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = 'rgb(var(--fl-t3))' }}>
+            Skip →
+          </button>
+        </div>
+      )}
 
       {/* Review buttons with visible shortcuts */}
       {revealed ? (

@@ -8,12 +8,15 @@ import { topicsApi } from '@/api/topics'
 import { flashcardsApi } from '@/api/flashcards'
 import { useRealtimeSync } from '@/hooks/useRealtimeSync'
 import { useColors } from '@/lib/colors'
+import { useToast } from '@/hooks/useToast'
+import { Toast } from '@/components/Toast'
 import type { Topic, User } from '@flashlearn/shared-types'
 
 export default function Topics() {
   const user = useAppStore((s: { user: User | null }) => s.user)
   const c    = useColors()
   const insets = useSafeAreaInsets()
+  const { toast: toastMsg, show: showToast } = useToast()
 
   const [topics, setTopics]       = useState<Topic[]>([])
   const [cardCounts, setCardCounts] = useState<Record<string, number>>({})
@@ -41,20 +44,20 @@ export default function Topics() {
 
   const handleCreate = async () => {
     if (!user || !formName.trim()) return
-    try { await topicsApi.create(user.id, formName.trim()); setFormName(''); setShowCreate(false); await load() }
-    catch (err) { setError(err instanceof Error ? err.message : 'Failed to create') }
+    try { await topicsApi.create(user.id, formName.trim()); setFormName(''); setShowCreate(false); await load(); showToast('Topic created') }
+    catch (err) { setError(err instanceof Error ? err.message : 'Failed to create'); showToast('Failed to create topic', 'error') }
   }
   const handleUpdate = async () => {
     if (!editing || !formName.trim()) return
-    try { await topicsApi.update(editing.id, formName.trim()); setEditing(null); setFormName(''); await load() }
-    catch (err) { setError(err instanceof Error ? err.message : 'Failed to update') }
+    try { await topicsApi.update(editing.id, formName.trim()); setEditing(null); setFormName(''); await load(); showToast('Topic updated') }
+    catch (err) { setError(err instanceof Error ? err.message : 'Failed to update'); showToast('Failed to update topic', 'error') }
   }
   const handleDelete = (topic: Topic) => {
     Alert.alert('Delete Topic', `Delete "${topic.name}"? This cannot be undone.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: async () => {
-        try { await topicsApi.delete(topic.id); await load() }
-        catch (err) { setError(err instanceof Error ? err.message : 'Failed to delete') }
+        try { await topicsApi.delete(topic.id); await load(); showToast('Topic deleted') }
+        catch (err) { setError(err instanceof Error ? err.message : 'Failed to delete'); showToast('Failed to delete topic', 'error') }
       }},
     ])
   }
@@ -276,6 +279,7 @@ export default function Topics() {
       >
         <Ionicons name="add" size={28} color="#fff" />
       </TouchableOpacity>
+      {toastMsg && <Toast text={toastMsg.text} type={toastMsg.type} />}
     </SafeAreaView>
   )
 }

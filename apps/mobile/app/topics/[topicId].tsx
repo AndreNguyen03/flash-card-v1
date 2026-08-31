@@ -8,13 +8,26 @@ import { topicsApi } from '@/api/topics'
 import { flashcardsApi } from '@/api/flashcards'
 import { useRealtimeSync } from '@/hooks/useRealtimeSync'
 import { useColors } from '@/lib/colors'
+import { useToast } from '@/hooks/useToast'
+import { Toast } from '@/components/Toast'
 import type { Flashcard, User } from '@flashlearn/shared-types'
+
+function masteryInfo(card: Flashcard) {
+  const total = card.correctCount + card.wrongCount
+  if (total === 0)               return { color: '#5A6070', label: 'New' }
+  const err = card.wrongCount / total
+  if (err > 0.5)                 return { color: '#F87171', label: 'Struggling' }
+  if (err > 0.2)                 return { color: '#FCD34D', label: 'Learning' }
+  if (card.reviewLevel >= 5)     return { color: '#818CF8', label: 'Mastered' }
+  return                                { color: '#34D399', label: 'Good' }
+}
 
 export default function TopicDetail() {
   const { topicId } = useLocalSearchParams<{ topicId: string }>()
   const user = useAppStore((s: { user: User | null }) => s.user)
   const c    = useColors()
   const insets = useSafeAreaInsets()
+  const { toast: toastMsg, show: showToast } = useToast()
 
   const [topicName, setTopicName] = useState('')
   const [flashcards, setFlashcards] = useState<Flashcard[]>([])
@@ -42,20 +55,20 @@ export default function TopicDetail() {
 
   const handleCreate = async () => {
     if (!user || !topicId || !formQ.trim() || !formA.trim()) return
-    try { await flashcardsApi.create(user.id, topicId, formQ.trim(), formA.trim()); setFormQ(''); setFormA(''); setShowCreate(false); await load() }
-    catch (err) { setError(err instanceof Error ? err.message : 'Failed to create') }
+    try { await flashcardsApi.create(user.id, topicId, formQ.trim(), formA.trim()); setFormQ(''); setFormA(''); setShowCreate(false); await load(); showToast('Card created') }
+    catch (err) { setError(err instanceof Error ? err.message : 'Failed to create'); showToast('Failed to create card', 'error') }
   }
   const handleUpdate = async () => {
     if (!editing || !formQ.trim() || !formA.trim()) return
-    try { await flashcardsApi.update(editing.id, formQ.trim(), formA.trim()); setEditing(null); setFormQ(''); setFormA(''); await load() }
-    catch (err) { setError(err instanceof Error ? err.message : 'Failed to update') }
+    try { await flashcardsApi.update(editing.id, formQ.trim(), formA.trim()); setEditing(null); setFormQ(''); setFormA(''); await load(); showToast('Card updated') }
+    catch (err) { setError(err instanceof Error ? err.message : 'Failed to update'); showToast('Failed to update card', 'error') }
   }
   const handleDelete = (id: string) => {
     Alert.alert('Delete Card', 'Delete this flashcard? This cannot be undone.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: async () => {
-        try { await flashcardsApi.delete(id); await load() }
-        catch (err) { setError(err instanceof Error ? err.message : 'Failed to delete') }
+        try { await flashcardsApi.delete(id); await load(); showToast('Card deleted') }
+        catch (err) { setError(err instanceof Error ? err.message : 'Failed to delete'); showToast('Failed to delete card', 'error') }
       }},
     ])
   }
@@ -142,8 +155,11 @@ export default function TopicDetail() {
           renderItem={({ item: card, index }) => (
             <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 16, padding: 18, marginBottom: 12 }}>
               <View style={{ flexDirection:'row', justifyContent:'space-between', alignItems:'center', marginBottom: 12 }}>
-                <View style={{ paddingHorizontal:8, paddingVertical:3, borderRadius:20, backgroundColor: c.elevated, borderWidth:1, borderColor:c.border }}>
-                  <Text style={{ fontSize:10, fontWeight:'700', color:c.t3, letterSpacing:1 }}>#{String(index+1).padStart(2,'0')}</Text>
+                <View style={{ flexDirection:'row', alignItems:'center', gap:8 }}>
+                  <View style={{ paddingHorizontal:8, paddingVertical:3, borderRadius:20, backgroundColor: c.elevated, borderWidth:1, borderColor:c.border }}>
+                    <Text style={{ fontSize:10, fontWeight:'700', color:c.t3, letterSpacing:1 }}>#{String(index+1).padStart(2,'0')}</Text>
+                  </View>
+                  {(() => { const m = masteryInfo(card); return <View style={{ paddingHorizontal:7, paddingVertical:3, borderRadius:20, backgroundColor: m.color + '22' }}><Text style={{ fontSize:10, fontWeight:'700', color: m.color }}>{m.label}</Text></View> })()}
                 </View>
                 <View style={{ flexDirection:'row', gap:8 }}>
                   <TouchableOpacity onPress={() => { setEditing(card); setFormQ(card.question); setFormA(card.answer) }} hitSlop={{ top:8, bottom:8, left:8, right:8 }} style={{ width:32, height:32, borderRadius:9, backgroundColor: c.elevated, borderWidth:1, borderColor:c.border, alignItems:'center', justifyContent:'center' }}>
@@ -270,6 +286,7 @@ export default function TopicDetail() {
           <Ionicons name="add" size={22} color={flashcards.length === 0 ? '#fff' : c.accent} />
         </TouchableOpacity>
       </View>
+      {toastMsg && <Toast text={toastMsg.text} type={toastMsg.type} />}
     </SafeAreaView>
   )
 }

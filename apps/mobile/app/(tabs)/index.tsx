@@ -70,6 +70,19 @@ export default function Dashboard() {
         <View style={{ alignItems: 'center', paddingTop: 60 }}>
           <ActivityIndicator size="large" color={c.accent} />
         </View>
+      ) : stats && stats.totalTopics === 0 ? (
+        <View style={{ alignItems: 'center', paddingTop: 60, paddingBottom: 40, paddingHorizontal: 12 }}>
+          <View style={{ width: 80, height: 80, borderRadius: 20, backgroundColor: c.accentMuted, borderWidth: 1, borderColor: c.accent + '30', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
+            <Text style={{ fontSize: 36 }}>✦</Text>
+          </View>
+          <Text style={{ fontSize: 20, fontWeight: '700', color: c.t1, letterSpacing: -0.3, marginBottom: 8 }}>Welcome to FlashLearn</Text>
+          <Text style={{ fontSize: 14, color: c.t2, textAlign: 'center', lineHeight: 22, marginBottom: 28 }}>
+            Create your first topic to start building flashcards and study with spaced repetition.
+          </Text>
+          <TouchableOpacity onPress={() => router.push('/(tabs)/topics')} style={{ backgroundColor: c.accent, paddingHorizontal: 24, paddingVertical: 13, borderRadius: 12, shadowColor: c.accent, shadowOpacity: 0.3, shadowRadius: 12, elevation: 4 }}>
+            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 14 }}>Create your first topic →</Text>
+          </TouchableOpacity>
+        </View>
       ) : stats && focus ? (
         <View style={{ gap: 18 }}>
           {/* Today's Focus — to hơn */}

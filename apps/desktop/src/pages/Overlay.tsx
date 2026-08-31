@@ -177,12 +177,12 @@ export default function Overlay() {
               >
                 <div className="absolute inset-0 flex flex-col items-center justify-center p-5" style={{ background: 'rgba(19,22,28,0.75)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '12px', backfaceVisibility: 'hidden' as const }}>
                   <p style={{ color: 'rgba(255,255,255,0.92)', fontSize: 14, fontWeight: 600, textAlign: 'center', lineHeight: 1.6 }}>{cards[index].question}</p>
-                  <p style={{ color: 'rgba(255,255,255,0.35)', fontSize: 10, position: 'absolute', bottom: 10 }}>{revealed ? 'Space để lật' : 'Space để hiện · 1-4'}</p>
+                  <p style={{ color: 'rgba(255,255,255,0.35)', fontSize: 10, position: 'absolute', bottom: 10 }}>{revealed ? 'Space to flip ↻' : 'Space to reveal · 1-4'}</p>
                 </div>
                 <div className="absolute inset-0 flex flex-col items-center justify-center p-5" style={{ background: 'rgba(23,27,34,0.75)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '12px', backfaceVisibility: 'hidden' as const, transform: 'rotateY(180deg)' }}>
                   <p style={{ color: '#A5B4FC', fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.12em', position: 'absolute', top: 12 }}>Answer</p>
                   <p style={{ color: 'rgba(255,255,255,0.75)', fontSize: 13, textAlign: 'center', lineHeight: 1.6 }}>{cards[index].answer}</p>
-                  <p style={{ color: 'rgba(255,255,255,0.30)', fontSize: 10, position: 'absolute', bottom: 10 }}>Space để lật lại</p>
+                  <p style={{ color: 'rgba(255,255,255,0.30)', fontSize: 10, position: 'absolute', bottom: 10 }}>Space to flip back ↻</p>
                 </div>
               </div>
             </div>

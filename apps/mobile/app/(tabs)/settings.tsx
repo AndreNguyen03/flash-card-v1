@@ -9,6 +9,8 @@ import { authApi } from '../../src/features/auth/authApi'
 import { backupApi } from '../../src/api/backup'
 import { useAppStore } from '../../src/store'
 import { useColors } from '../../src/lib/colors'
+import { useToast } from '../../src/hooks/useToast'
+import { Toast } from '../../src/components/Toast'
 import type { BackupData } from '../../src/api/backup'
 import type { User } from '@flashlearn/shared-types'
 
@@ -21,7 +23,7 @@ export default function Settings() {
   const [signOutLoading, setSignOutLoading] = useState(false)
   const [exporting, setExporting]           = useState(false)
   const [importing, setImporting]           = useState(false)
-  const [msg, setMsg]                       = useState<{ ok: boolean; text: string } | null>(null)
+  const { toast: toastMsg, show: showToast } = useToast()
 
   async function handleSignOut() {
     setSignOutLoading(true)
@@ -31,31 +33,31 @@ export default function Settings() {
 
   async function handleExport() {
     if (!user) return
-    setExporting(true); setMsg(null)
+    setExporting(true)
     try {
       const data = await backupApi.exportData(user.id)
       const name = `flashlearn-backup-${new Date().toISOString().slice(0, 10)}.json`
       const uri  = (FileSystem.documentDirectory ?? '') + name
       await FileSystem.writeAsStringAsync(uri, JSON.stringify(data, null, 2), { encoding: FileSystem.EncodingType.UTF8 })
       await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: 'Save Backup' })
-      setMsg({ ok: true, text: `Exported ${data.topics.length} topics and ${data.flashcards.length} cards.` })
-    } catch (err) { setMsg({ ok: false, text: err instanceof Error ? err.message : 'Export failed' }) }
+      showToast(`Exported ${data.topics.length} topics · ${data.flashcards.length} cards`)
+    } catch (err) { showToast(err instanceof Error ? err.message : 'Export failed', 'error') }
     finally { setExporting(false) }
   }
 
   async function handleImport() {
     if (!user) return
-    setImporting(true); setMsg(null)
+    setImporting(true)
     try {
       const res = await DocumentPicker.getDocumentAsync({ type: ['application/json', '*/*'], copyToCacheDirectory: true })
       if (res.canceled) return
       const text = await FileSystem.readAsStringAsync(res.assets[0].uri, { encoding: FileSystem.EncodingType.UTF8 })
       const data: BackupData = JSON.parse(text)
       await backupApi.importData(user.id, data)
-      setMsg({ ok: true, text: `Restored ${data.topics.length} topics, ${data.flashcards.length} cards, and ${data.reviewLogs?.length ?? 0} review logs.` })
+      showToast(`Restored ${data.topics.length} topics · ${data.flashcards.length} cards`)
     } catch (err) {
       if (err instanceof Error && err.message.includes('cancel')) return
-      setMsg({ ok: false, text: err instanceof Error ? err.message : 'Import failed' })
+      showToast(err instanceof Error ? err.message : 'Import failed', 'error')
     } finally { setImporting(false) }
   }
 
@@ -66,10 +68,9 @@ export default function Settings() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 24 + 16 }}>
         <Text style={{ fontSize: 22, fontWeight: '700', color: c.t1, letterSpacing: -0.5, marginBottom: 24 }}>Settings</Text>
 
-      {/* Appearance — tự đổi, không theo hệ thống */}
       <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 16, padding: 20, marginBottom: 12 }}>
         <Text style={{ fontSize: 14, fontWeight: '600', color: c.t1, marginBottom: 4 }}>Appearance</Text>
-        <Text style={{ fontSize: 12, color: c.t2, lineHeight: 18, marginBottom: 12 }}>Chọn Dark / Light / System. Đổi token ở src/lib/colors.ts (D/L).</Text>
+        <Text style={{ fontSize: 12, color: c.t2, lineHeight: 18, marginBottom: 12 }}>Choose your preferred color scheme.</Text>
         <View style={{ flexDirection:'row', gap:8 }}>
           {(['dark','light','system'] as const).map((t) => {
             const active = theme === t
@@ -97,17 +98,6 @@ export default function Settings() {
         <Text style={{ fontSize: 12, color: c.t2, lineHeight: 18, marginBottom: 16 }}>
           Export all topics, flashcards, and review history as JSON.
         </Text>
-
-        {msg && (
-          <View style={{
-            padding: 12, borderRadius: 10, marginBottom: 14,
-            backgroundColor: msg.ok ? 'rgba(52,211,153,0.10)' : c.errorMuted,
-            borderWidth: 1,
-            borderColor: msg.ok ? 'rgba(52,211,153,0.25)' : c.error + '30',
-          }}>
-            <Text style={{ fontSize: 12, color: msg.ok ? c.success : c.error }}>{msg.text}</Text>
-          </View>
-        )}
 
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <TouchableOpacity
@@ -139,6 +129,7 @@ export default function Settings() {
         </TouchableOpacity>
       </View>
       </ScrollView>
+      {toastMsg && <Toast text={toastMsg.text} type={toastMsg.type} />}
     </SafeAreaView>
   )
 }

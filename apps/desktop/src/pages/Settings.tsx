@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 import { useAppStore } from '../store'
 import { authApi } from '../features/auth/authApi'
 import { backupApi } from '../api/backup'
@@ -31,7 +32,6 @@ export default function Settings() {
   const [signOutLoading, setSignOutLoading] = useState(false)
   const [exporting, setExporting]           = useState(false)
   const [importing, setImporting]           = useState(false)
-  const [msg, setMsg]                       = useState<{ ok: boolean; text: string } | null>(null)
 
   async function handleSignOut() {
     setSignOutLoading(true)
@@ -41,7 +41,7 @@ export default function Settings() {
 
   async function handleExport() {
     if (!user) return
-    setExporting(true); setMsg(null)
+    setExporting(true)
     try {
       const data = await backupApi.exportData(user.id)
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
@@ -51,8 +51,8 @@ export default function Settings() {
         download: `flashlearn-backup-${new Date().toISOString().slice(0, 10)}.json`,
       })
       a.click(); URL.revokeObjectURL(url)
-      setMsg({ ok: true, text: `Exported ${data.topics.length} topics and ${data.flashcards.length} cards.` })
-    } catch (err) { setMsg({ ok: false, text: err instanceof Error ? err.message : 'Export failed' }) }
+      toast.success('Backup exported', { description: `${data.topics.length} topics · ${data.flashcards.length} cards` })
+    } catch (err) { toast.error('Export failed', { description: err instanceof Error ? err.message : undefined }) }
     finally { setExporting(false) }
   }
 
@@ -60,12 +60,12 @@ export default function Settings() {
     const file = e.target.files?.[0]
     if (!file || !user) return
     e.target.value = ''
-    setImporting(true); setMsg(null)
+    setImporting(true)
     try {
       const data: BackupData = JSON.parse(await file.text())
       await backupApi.importData(user.id, data)
-      setMsg({ ok: true, text: `Restored ${data.topics.length} topics, ${data.flashcards.length} cards, and ${data.reviewLogs?.length ?? 0} review logs.` })
-    } catch (err) { setMsg({ ok: false, text: err instanceof Error ? err.message : 'Import failed' }) }
+      toast.success('Backup restored', { description: `${data.topics.length} topics · ${data.flashcards.length} cards · ${data.reviewLogs?.length ?? 0} logs` })
+    } catch (err) { toast.error('Import failed', { description: err instanceof Error ? err.message : undefined }) }
     finally { setImporting(false) }
   }
 
@@ -79,7 +79,7 @@ export default function Settings() {
       <h1 className="text-2xl font-semibold tracking-tight" style={{ color: 'rgb(var(--fl-t1))' }}>Settings</h1>
 
       <div className="space-y-6">
-        <Section title="Appearance" description="Dark-first, Indigo #6366F1. Light hỗ trợ ban ngày.">
+        <Section title="Appearance" description="Choose your preferred color scheme.">
           <div className="flex gap-3">
             {(['dark','light'] as const).map((t) => (
               <button
@@ -92,18 +92,18 @@ export default function Settings() {
                   borderColor: theme === t ? 'rgb(var(--fl-accent))' : 'rgb(var(--fl-border) / 0.08)',
                 }}
               >
-                {t === 'dark' ? '🌙 Dark' : '☀️ Light'} {theme===t ? '· đang dùng' : ''}
+                {t === 'dark' ? 'Dark' : 'Light'}{theme === t ? ' · Active' : ''}
               </button>
             ))}
           </div>
         </Section>
 
-        <Section title="Study Preferences" description="Tùy chỉnh nhịp học — ít nhưng đều đặn thắng nhiều nhưng nản.">
+        <Section title="Study Preferences" description="Customize your study pace and preferences.">
           <div className="space-y-4">
             <div className="flex items-center justify-between p-4 rounded-xl border" style={{ background: 'rgb(var(--fl-elev))', borderColor: 'rgb(var(--fl-border) / 0.06)' }}>
               <div>
                 <p className="text-sm font-medium" style={{ color: 'rgb(var(--fl-t1))' }}>Daily goal</p>
-                <p className="text-xs" style={{ color: 'rgb(var(--fl-t3))' }}>Số thẻ mục tiêu mỗi ngày</p>
+                <p className="text-xs" style={{ color: 'rgb(var(--fl-t3))' }}>Target cards to review each day</p>
               </div>
               <span className="text-sm font-semibold px-3 py-1.5 rounded-lg" style={{ background: 'rgb(var(--fl-surface))', border: '1px solid rgb(var(--fl-border) / 0.08)', color: 'rgb(var(--fl-t1))' }}>20 cards</span>
             </div>
@@ -117,19 +117,7 @@ export default function Settings() {
           </div>
         </Section>
 
-        <Section title="Backup & Restore" description="Export JSON · Import để khôi phục. Đồng bộ qua Supabase Realtime.">
-          {msg && (
-            <div
-              className="mb-4 px-4 py-2.5 rounded-xl text-xs border"
-              style={{
-                background: msg.ok ? 'rgba(52,211,153,0.08)'   : 'rgba(239,68,68,0.07)',
-                borderColor: msg.ok ? 'rgba(52,211,153,0.2)'   : 'rgba(239,68,68,0.15)',
-                color:       msg.ok ? '#34D399'                 : '#F87171',
-              }}
-            >
-              {msg.text}
-            </div>
-          )}
+        <Section title="Backup & Restore" description="Export your data as JSON or restore from a previous backup.">
           <div className="flex gap-3">
             <button
               onClick={handleExport}
@@ -155,11 +143,11 @@ export default function Settings() {
           </div>
         </Section>
 
-        <Section title="Sync" description="Realtime sync qua Supabase — thay đổi trên mobile hiện ngay trên desktop.">
-          <p className="text-xs leading-relaxed" style={{ color: 'rgb(var(--fl-t2))' }}>Realtime đã bật cho topics, flashcards, review_logs. Không cần cấu hình.</p>
+        <Section title="Sync" description="Changes sync instantly across all your devices.">
+          <p className="text-xs leading-relaxed" style={{ color: 'rgb(var(--fl-t2))' }}>Realtime enabled for topics, flashcards, and review logs. No configuration needed.</p>
         </Section>
 
-        <Section title="Account" description="Đăng xuất sẽ xóa session local.">
+        <Section title="Account" description="Signing out will clear your local session.">
           <button
             onClick={handleSignOut}
             disabled={busy}
