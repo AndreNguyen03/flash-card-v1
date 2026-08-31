@@ -92,6 +92,34 @@ export interface Database {
         }
         Relationships: []
       }
+      qr_sync_sessions: {
+        Row: {
+          id: string
+          user_id: string
+          pin: string
+          status: 'pending' | 'scanned' | 'pin_verified' | 'syncing' | 'complete' | 'error'
+          error_code: string | null
+          expires_at: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          pin: string
+          status?: 'pending' | 'scanned' | 'pin_verified' | 'syncing' | 'complete' | 'error'
+          error_code?: string | null
+          expires_at?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          status?: 'pending' | 'scanned' | 'pin_verified' | 'syncing' | 'complete' | 'error'
+          error_code?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: Record<string, never>
     Functions: Record<string, never>

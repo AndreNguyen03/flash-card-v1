@@ -44,3 +44,25 @@ export interface DashboardStats {
   currentStreak: number
   longestStreak: number
 }
+
+// ── QR Sync ──────────────────────────────────────────────────
+
+export type QRSyncStatus = 'pending' | 'scanned' | 'pin_verified' | 'syncing' | 'complete' | 'error'
+
+export interface QRSyncSession {
+  id: string
+  userId: string
+  pin: string
+  status: QRSyncStatus
+  errorCode: string | null
+  expiresAt: string
+  createdAt: string
+}
+
+/** Compact payload encoded inside the QR code (kept short to minimise QR version) */
+export interface QRPayload {
+  sid: string  // session UUID
+  uid: string  // user UUID — mobile checks this matches its own user
+  exp: number  // Unix epoch seconds
+  v: 1         // schema version
+}
