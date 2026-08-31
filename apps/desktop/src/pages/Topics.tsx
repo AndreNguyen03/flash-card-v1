@@ -70,7 +70,7 @@ export default function Topics() {
   }, [user, topics.length])
 
   useEffect(() => { if (user) load() }, [user, load])
-  useRealtimeSync(user?.id, ['topics'], load)
+  useRealtimeSync(user?.id, ['topics', 'flashcards'], load)
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()

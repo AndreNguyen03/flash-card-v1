@@ -153,8 +153,8 @@ export default function WeakCards() {
           </Animated.View>
         </TouchableOpacity>
         {cards.length > 1 && (
-          <TouchableOpacity onPress={handleSkip} style={{ alignItems: 'center', paddingVertical: 6 }}>
-            <Text style={{ fontSize: 12, color: c.t3 }}>Skip →</Text>
+          <TouchableOpacity onPress={handleSkip} style={{ alignSelf: 'center', paddingHorizontal: 22, paddingVertical: 10, borderRadius: 20, borderWidth: 1, borderColor: c.border, backgroundColor: c.elevated, marginBottom: 8 }}>
+            <Text style={{ fontSize: 13, fontWeight: '500', color: c.t2 }}>Skip this card →</Text>
           </TouchableOpacity>
         )}
         {revealed && (

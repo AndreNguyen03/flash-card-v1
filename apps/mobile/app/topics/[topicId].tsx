@@ -55,13 +55,21 @@ export default function TopicDetail() {
 
   const handleCreate = async () => {
     if (!user || !topicId || !formQ.trim() || !formA.trim()) return
-    try { await flashcardsApi.create(user.id, topicId, formQ.trim(), formA.trim()); setFormQ(''); setFormA(''); setShowCreate(false); await load(); showToast('Card created') }
-    catch (err) { setError(err instanceof Error ? err.message : 'Failed to create'); showToast('Failed to create card', 'error') }
+    try {
+      const q = formQ.trim()
+      await flashcardsApi.create(user.id, topicId, q, formA.trim())
+      setFormQ(''); setFormA(''); setShowCreate(false); await load()
+      showToast(`Added: "${q.length > 40 ? q.slice(0, 40) + '…' : q}"`)
+    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to create'); showToast('Failed to create card', 'error') }
   }
   const handleUpdate = async () => {
     if (!editing || !formQ.trim() || !formA.trim()) return
-    try { await flashcardsApi.update(editing.id, formQ.trim(), formA.trim()); setEditing(null); setFormQ(''); setFormA(''); await load(); showToast('Card updated') }
-    catch (err) { setError(err instanceof Error ? err.message : 'Failed to update'); showToast('Failed to update card', 'error') }
+    try {
+      const q = formQ.trim()
+      await flashcardsApi.update(editing.id, q, formA.trim())
+      setEditing(null); setFormQ(''); setFormA(''); await load()
+      showToast(`Updated: "${q.length > 40 ? q.slice(0, 40) + '…' : q}"`)
+    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to update'); showToast('Failed to update card', 'error') }
   }
   const handleDelete = (id: string) => {
     Alert.alert('Delete Card', 'Delete this flashcard? This cannot be undone.', [
