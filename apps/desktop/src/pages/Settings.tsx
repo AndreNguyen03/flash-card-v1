@@ -6,23 +6,6 @@ import { authApi } from '../features/auth/authApi'
 import { backupApi } from '../api/backup'
 import type { BackupData } from '../api/backup'
 
-function Section({ title, description, children }: {
-  title: string; description?: string; children: React.ReactNode
-}) {
-  return (
-    <div
-      className="rounded-2xl border p-6"
-      style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.08)' }}
-    >
-      <h2 className="text-sm font-semibold mb-0.5" style={{ color: 'rgb(var(--fl-t1))' }}>{title}</h2>
-      {description && (
-        <p className="text-xs mb-5 leading-relaxed" style={{ color: 'rgb(var(--fl-t2))' }}>{description}</p>
-      )}
-      {!description && <div className="mb-5" />}
-      {children}
-    </div>
-  )
-}
 
 export default function Settings() {
   const navigate    = useNavigate()
@@ -75,91 +58,156 @@ export default function Settings() {
   const setTheme = useAppStore((s) => s.setTheme)
 
   return (
-    <div className="w-full max-w-2xl mx-auto p-6 md:p-8 lg:p-10 space-y-8">
-      <h1 className="text-2xl font-semibold tracking-tight" style={{ color: 'rgb(var(--fl-t1))' }}>Settings</h1>
+    <div className="w-full max-w-5xl xl:max-w-6xl mx-auto px-8 py-8 space-y-8">
+      {/* ── Page header ── */}
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'rgb(var(--fl-t1))' }}>Settings</h1>
+        <p className="text-sm mt-1" style={{ color: 'rgb(var(--fl-t2))' }}>
+          {user?.email ?? 'Account preferences'}
+        </p>
+      </div>
 
-      <div className="space-y-6">
-        <Section title="Appearance" description="Choose your preferred color scheme.">
-          <div className="flex gap-3">
-            {(['dark','light'] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTheme(t)}
-                className="flex-1 py-3 rounded-xl text-sm font-medium capitalize transition-all duration-100 border"
-                style={{
-                  background: theme === t ? 'rgb(var(--fl-accent))' : 'rgb(var(--fl-elev))',
-                  color: theme === t ? '#fff' : 'rgb(var(--fl-t1))',
-                  borderColor: theme === t ? 'rgb(var(--fl-accent))' : 'rgb(var(--fl-border) / 0.08)',
-                }}
-              >
-                {t === 'dark' ? 'Dark' : 'Light'}{theme === t ? ' · Active' : ''}
-              </button>
-            ))}
-          </div>
-        </Section>
-
-        <Section title="Study Preferences" description="Customize your study pace and preferences.">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between p-4 rounded-xl border" style={{ background: 'rgb(var(--fl-elev))', borderColor: 'rgb(var(--fl-border) / 0.06)' }}>
-              <div>
-                <p className="text-sm font-medium" style={{ color: 'rgb(var(--fl-t1))' }}>Daily goal</p>
-                <p className="text-xs" style={{ color: 'rgb(var(--fl-t3))' }}>Target cards to review each day</p>
-              </div>
-              <span className="text-sm font-semibold px-3 py-1.5 rounded-lg" style={{ background: 'rgb(var(--fl-surface))', border: '1px solid rgb(var(--fl-border) / 0.08)', color: 'rgb(var(--fl-t1))' }}>20 cards</span>
+      {/* ── Appearance ── */}
+      <section>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.10em] mb-4" style={{ color: 'rgb(var(--fl-t3))' }}>Appearance</p>
+        <div className="rounded-xl border divide-y" style={{ borderColor: 'rgb(var(--fl-border) / 0.08)' }}>
+          <div className="flex items-center justify-between px-5 py-4">
+            <div>
+              <p className="text-sm font-medium" style={{ color: 'rgb(var(--fl-t1))' }}>Color scheme</p>
+              <p className="text-xs mt-0.5" style={{ color: 'rgb(var(--fl-t3))' }}>Choose light or dark interface</p>
             </div>
-            <div className="flex items-center justify-between p-4 rounded-xl border" style={{ background: 'rgb(var(--fl-elev))', borderColor: 'rgb(var(--fl-border) / 0.06)' }}>
-              <div>
-                <p className="text-sm font-medium" style={{ color: 'rgb(var(--fl-t1))' }}>Focus Mode</p>
-                <p className="text-xs" style={{ color: 'rgb(var(--fl-t3))' }}>Floating flashcard — Alt+Q</p>
-              </div>
-              <span className="text-xs px-2.5 py-1 rounded-full font-medium" style={{ background: 'rgba(52,211,153,0.12)', color: '#34D399' }}>Enabled</span>
+            <div className="flex gap-2">
+              {(['dark', 'light'] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setTheme(t)}
+                  className="px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors border"
+                  style={theme === t
+                    ? { background: 'rgb(var(--fl-accent))', color: '#fff', borderColor: 'rgb(var(--fl-accent))' }
+                    : { background: 'rgb(var(--fl-surface))', color: 'rgb(var(--fl-t2))', borderColor: 'rgb(var(--fl-border) / 0.10)' }
+                  }
+                >
+                  {t === 'dark' ? 'Dark' : 'Light'}
+                  {theme === t && <span className="ml-1 opacity-70">&#10003;</span>}
+                </button>
+              ))}
             </div>
           </div>
-        </Section>
+        </div>
+      </section>
 
-        <Section title="Backup & Restore" description="Export your data as JSON or restore from a previous backup.">
-          <div className="flex gap-3">
+      {/* ── Study ── */}
+      <section>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.10em] mb-4" style={{ color: 'rgb(var(--fl-t3))' }}>Study</p>
+        <div className="rounded-xl border divide-y" style={{ borderColor: 'rgb(var(--fl-border) / 0.08)' }}>
+          <div className="flex items-center justify-between px-5 py-4">
+            <div>
+              <p className="text-sm font-medium" style={{ color: 'rgb(var(--fl-t1))' }}>Daily goal</p>
+              <p className="text-xs mt-0.5" style={{ color: 'rgb(var(--fl-t3))' }}>Target cards to review each day</p>
+            </div>
+            <span className="text-sm font-semibold px-3 py-1.5 rounded-lg" style={{ background: 'rgb(var(--fl-elev))', border: '1px solid rgb(var(--fl-border) / 0.08)', color: 'rgb(var(--fl-t1))' }}>
+              20 cards
+            </span>
+          </div>
+          <div className="flex items-center justify-between px-5 py-4">
+            <div>
+              <p className="text-sm font-medium" style={{ color: 'rgb(var(--fl-t1))' }}>Focus Mode</p>
+              <p className="text-xs mt-0.5" style={{ color: 'rgb(var(--fl-t3))' }}>Floating flashcard always on top — press Alt+Q</p>
+            </div>
+            <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ background: 'rgba(52,211,153,0.12)', color: '#34D399' }}>
+              Enabled
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Backup ── */}
+      <section>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.10em] mb-4" style={{ color: 'rgb(var(--fl-t3))' }}>Backup &amp; Restore</p>
+        <div className="rounded-xl border divide-y" style={{ borderColor: 'rgb(var(--fl-border) / 0.08)' }}>
+          <div className="flex items-center justify-between px-5 py-4">
+            <div>
+              <p className="text-sm font-medium" style={{ color: 'rgb(var(--fl-t1))' }}>Export data</p>
+              <p className="text-xs mt-0.5" style={{ color: 'rgb(var(--fl-t3))' }}>Download all topics and cards as a JSON file</p>
+            </div>
             <button
               onClick={handleExport}
               disabled={busy}
-              className="px-4 py-2.5 rounded-xl text-sm font-medium text-white transition-all duration-100 disabled:opacity-40"
+              className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white transition-colors disabled:opacity-40 hover:brightness-110"
               style={{ background: 'rgb(var(--fl-accent))' }}
-              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.filter = 'brightness(1.08)' }}
-              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.filter = '' }}
             >
-              {exporting ? 'Exporting…' : 'Export'}
+              {exporting ? 'Exporting...' : 'Export'}
             </button>
+          </div>
+          <div className="flex items-center justify-between px-5 py-4">
+            <div>
+              <p className="text-sm font-medium" style={{ color: 'rgb(var(--fl-t1))' }}>Restore from backup</p>
+              <p className="text-xs mt-0.5" style={{ color: 'rgb(var(--fl-t3))' }}>Import a previously exported JSON file</p>
+            </div>
             <button
               onClick={() => fileRef.current?.click()}
               disabled={busy}
-              className="px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-100 disabled:opacity-40"
-              style={{ background: 'rgb(var(--fl-elev))', color: 'rgb(var(--fl-t1))' }}
-              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.filter = 'brightness(1.06)' }}
-              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.filter = '' }}
+              className="px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-40"
+              style={{ background: 'rgb(var(--fl-elev))', border: '1px solid rgb(var(--fl-border) / 0.10)', color: 'rgb(var(--fl-t1))' }}
             >
-              {importing ? 'Importing…' : 'Import'}
+              {importing ? 'Importing...' : 'Import'}
             </button>
             <input ref={fileRef} type="file" accept=".json,application/json" onChange={handleFileChange} className="hidden" />
           </div>
-        </Section>
+        </div>
+      </section>
 
-        <Section title="Sync" description="Changes sync instantly across all your devices.">
-          <p className="text-xs leading-relaxed" style={{ color: 'rgb(var(--fl-t2))' }}>Realtime enabled for topics, flashcards, and review logs. No configuration needed.</p>
-        </Section>
+      {/* ── Sync ── */}
+      <section>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.10em] mb-4" style={{ color: 'rgb(var(--fl-t3))' }}>Sync</p>
+        <div className="rounded-xl border divide-y" style={{ borderColor: 'rgb(var(--fl-border) / 0.08)' }}>
+          <div className="flex items-center justify-between px-5 py-4">
+            <div>
+              <p className="text-sm font-medium" style={{ color: 'rgb(var(--fl-t1))' }}>Sync with Mobile</p>
+              <p className="text-xs mt-0.5" style={{ color: 'rgb(var(--fl-t3))' }}>Generate a QR code to sync your data with the FlashLearn mobile app</p>
+            </div>
+            <button
+              onClick={() => navigate('/qr-sync')}
+              className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white transition-colors hover:brightness-110 shrink-0 ml-4"
+              style={{ background: 'rgb(var(--fl-accent))' }}
+            >
+              Sync with Mobile
+            </button>
+          </div>
+          <div className="flex items-center justify-between px-5 py-4">
+            <div>
+              <p className="text-sm font-medium" style={{ color: 'rgb(var(--fl-t1))' }}>Realtime sync</p>
+              <p className="text-xs mt-0.5" style={{ color: 'rgb(var(--fl-t3))' }}>Topics, cards, and review logs sync across all devices</p>
+            </div>
+            <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ background: 'rgba(52,211,153,0.12)', color: '#34D399' }}>
+              Active
+            </span>
+          </div>
+        </div>
+      </section>
 
-        <Section title="Account" description="Signing out will clear your local session.">
-          <button
-            onClick={handleSignOut}
-            disabled={busy}
-            className="px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-100 disabled:opacity-40"
-            style={{ background: 'rgba(239,68,68,0.10)', color: '#F87171' }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'rgba(239,68,68,0.16)' }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'rgba(239,68,68,0.10)' }}
-          >
-            {signOutLoading ? 'Signing out…' : 'Sign out'}
-          </button>
-        </Section>
-      </div>
+      {/* ── Account ── */}
+      <section>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.10em] mb-4" style={{ color: 'rgb(var(--fl-t3))' }}>Account</p>
+        <div className="rounded-xl border" style={{ borderColor: 'rgb(var(--fl-border) / 0.08)' }}>
+          <div className="flex items-center justify-between px-5 py-4">
+            <div>
+              <p className="text-sm font-medium" style={{ color: 'rgb(var(--fl-t1))' }}>{user?.email}</p>
+              <p className="text-xs mt-0.5" style={{ color: 'rgb(var(--fl-t3))' }}>Signing out clears your local session</p>
+            </div>
+            <button
+              onClick={handleSignOut}
+              disabled={busy}
+              className="px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-40"
+              style={{ background: 'rgba(239,68,68,0.10)', color: '#F87171', border: '1px solid rgba(239,68,68,0.14)' }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'rgba(239,68,68,0.16)' }}
+              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'rgba(239,68,68,0.10)' }}
+            >
+              {signOutLoading ? 'Signing out...' : 'Sign out'}
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
   )
 }

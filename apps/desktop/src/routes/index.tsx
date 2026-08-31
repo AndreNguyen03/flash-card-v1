@@ -43,6 +43,10 @@ export const routes: RouteObject[] = [
             lazy: () => import('../pages/Settings').then((m) => ({ Component: m.default })),
           },
           {
+            path: 'qr-sync',
+            lazy: () => import('../pages/QRSync').then((m) => ({ Component: m.default })),
+          },
+          {
             path: 'overlay',
             lazy: () => import('../pages/Overlay').then((m) => ({ Component: m.default })),
           },
