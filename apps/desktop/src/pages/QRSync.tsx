@@ -7,20 +7,25 @@ import { backupApi } from '../api/backup'
 import { qrSyncApi, encodeQRPayload, type QRSyncSession, type QRSyncStatus } from '../api/qrSync'
 import { Progress } from '../components/ui/progress'
 import { Button } from '../components/ui/button'
+import { t } from '@flashlearn/shared-utils'
 
 type PageStatus = 'loading' | QRSyncStatus
 
-const STATUS_LABEL: Record<QRSyncStatus, string> = {
-  pending:      'Waiting for mobile to scan...',
-  scanned:      'Mobile connected — enter PIN on your phone',
-  pin_verified: 'PIN verified — preparing data...',
-  syncing:      'Syncing your flashcards...',
-  complete:     'Sync complete!',
-  error:        'Sync failed',
+function statusLabel(lang: 'vi'|'en', status: QRSyncStatus): string {
+  switch (status) {
+    case 'pending': return t(lang, 'qrsync.status.pending')
+    case 'scanned': return t(lang, 'qrsync.status.scanned')
+    case 'pin_verified': return t(lang, 'qrsync.status.pinVerified')
+    case 'syncing': return t(lang, 'qrsync.status.syncing')
+    case 'complete': return t(lang, 'qrsync.status.complete')
+    case 'error': return t(lang, 'qrsync.status.error')
+    default: return status
+  }
 }
 
 export default function QRSync() {
   const user     = useAppStore((s) => s.user)
+  const lang     = useAppStore((s: any) => s.language) as 'vi'|'en'
   const navigate = useNavigate()
 
   const [session,      setSession]      = useState<QRSyncSession | null>(null)
@@ -76,9 +81,9 @@ export default function QRSync() {
       runDesktopSync(updated.id)
     }
     if (updated.status === 'error') {
-      setErrorMsg(updated.errorCode ?? 'Unknown error')
+      setErrorMsg(updated.errorCode ?? t(lang, 'qrsync.unknownError'))
     }
-  }, [runDesktopSync])
+  }, [runDesktopSync, lang])
 
   // ── Session lifecycle ──────────────────────────────────────
   const startSession = useCallback(async () => {
@@ -116,10 +121,10 @@ export default function QRSync() {
 
       unsubRef.current = qrSyncApi.subscribeToSession(s.id, handleSessionUpdate)
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to create session')
+      setErrorMsg(err instanceof Error ? err.message : t(lang, 'qrsync.failedCreate'))
       setPageStatus('error')
     }
-  }, [user, handleSessionUpdate])
+  }, [user, handleSessionUpdate, lang])
 
   useEffect(() => {
     startSession()
@@ -142,14 +147,14 @@ export default function QRSync() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'rgb(var(--fl-t1))' }}>
-            Sync with Mobile
+            {t(lang, 'qrsync.title')}
           </h1>
           <p className="text-sm mt-1" style={{ color: 'rgb(var(--fl-t2))' }}>
-            Open FlashLearn on your phone and scan this QR code to sync your data
+            {t(lang, 'qrsync.subtitle')}
           </p>
         </div>
         <Button variant="ghost" onClick={handleSyncLater} className="shrink-0">
-          Sync Later
+          {t(lang, 'qrsync.syncLater')}
         </Button>
       </div>
 
@@ -177,7 +182,7 @@ export default function QRSync() {
               <div className="flex flex-col items-center gap-2 w-full">
                 <Progress value={(countdown / 60) * 100} className="w-full" />
                 <p className="text-xs tabular-nums" style={{ color: 'rgb(var(--fl-t3))' }}>
-                  {pageStatus === 'pending' ? `Refreshes in ${countdown}s` : 'Mobile connected'}
+                  {pageStatus === 'pending' ? t(lang, 'qrsync.refreshIn', { countdown: String(countdown) }) : t(lang, 'qrsync.mobileConnected')}
                 </p>
               </div>
 
@@ -190,7 +195,7 @@ export default function QRSync() {
                 }
               >
                 <Smartphone className="w-3.5 h-3.5" />
-                {STATUS_LABEL[pageStatus as QRSyncStatus]}
+                {statusLabel(lang, pageStatus as QRSyncStatus)}
               </div>
 
               {/* PIN panel — shown when mobile has scanned */}
@@ -200,7 +205,7 @@ export default function QRSync() {
                   style={{ background: 'rgb(var(--fl-elev))', border: '1px solid rgb(var(--fl-border) / 0.10)' }}
                 >
                   <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: 'rgb(var(--fl-t3))' }}>
-                    Enter this PIN on your phone
+                    {t(lang, 'qrsync.enterPin')}
                   </p>
                   <p
                     className="text-4xl font-bold tracking-[0.25em] tabular-nums select-all"
@@ -217,7 +222,7 @@ export default function QRSync() {
                 className="text-xs font-medium underline-offset-4 hover:underline"
                 style={{ color: 'rgb(var(--fl-t3))' }}
               >
-                Sync Later
+                {t(lang, 'qrsync.syncLater')}
               </button>
             </>
           )}
@@ -227,7 +232,7 @@ export default function QRSync() {
             <div className="flex flex-col items-center gap-5 w-full py-4">
               <Loader2 className="w-10 h-10 animate-spin" style={{ color: 'rgb(var(--fl-accent))' }} />
               <p className="text-sm font-semibold" style={{ color: 'rgb(var(--fl-t1))' }}>
-                {STATUS_LABEL[pageStatus as QRSyncStatus]}
+                {statusLabel(lang, pageStatus as QRSyncStatus)}
               </p>
               <div className="w-full space-y-2">
                 <Progress value={syncProgress} className="w-full" />
@@ -243,14 +248,14 @@ export default function QRSync() {
             <div className="flex flex-col items-center gap-5 py-4 text-center">
               <CheckCircle2 className="w-14 h-14" style={{ color: '#34D399' }} />
               <div>
-                <p className="text-base font-bold" style={{ color: 'rgb(var(--fl-t1))' }}>Sync Complete!</p>
+                <p className="text-base font-bold" style={{ color: 'rgb(var(--fl-t1))' }}>{t(lang, 'qrsync.syncCompleteTitle')}</p>
                 <p className="text-sm mt-1" style={{ color: 'rgb(var(--fl-t2))' }}>
-                  Your flashcards are up to date on both devices.
+                  {t(lang, 'qrsync.syncCompleteDesc')}
                 </p>
               </div>
               <div className="flex gap-3">
-                <Button onClick={() => navigate('/')}>Go to Dashboard</Button>
-                <Button variant="ghost" onClick={startSession}>Sync Again</Button>
+                <Button onClick={() => navigate('/')}>{t(lang, 'qrsync.goDashboard')}</Button>
+                <Button variant="ghost" onClick={startSession}>{t(lang, 'qrsync.syncAgain')}</Button>
               </div>
             </div>
           )}
@@ -260,13 +265,13 @@ export default function QRSync() {
             <div className="flex flex-col items-center gap-5 py-4 text-center">
               <AlertCircle className="w-14 h-14" style={{ color: '#F87171' }} />
               <div>
-                <p className="text-base font-bold" style={{ color: 'rgb(var(--fl-t1))' }}>Sync Failed</p>
+                <p className="text-base font-bold" style={{ color: 'rgb(var(--fl-t1))' }}>{t(lang, 'qrsync.syncFailedTitle')}</p>
                 <p className="text-sm mt-1" style={{ color: '#F87171' }}>
-                  {errorMsg ?? 'Something went wrong. Please try again.'}
+                  {errorMsg ?? t(lang, 'qrsync.syncFailedFallback')}
                 </p>
               </div>
               <Button onClick={startSession}>
-                <RefreshCw className="w-4 h-4 mr-2" /> Try Again
+                <RefreshCw className="w-4 h-4 mr-2" /> {t(lang, 'qrsync.tryAgain')}
               </Button>
             </div>
           )}
@@ -275,14 +280,14 @@ export default function QRSync() {
         {/* ── Instructions Panel ── */}
         <div className="flex-1 space-y-5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.10em]" style={{ color: 'rgb(var(--fl-t3))' }}>
-            How to sync
+            {t(lang, 'qrsync.howTo')}
           </p>
           {[
-            { n: 1, text: 'Open FlashLearn on your iPhone or Android phone' },
-            { n: 2, text: 'Go to Settings and tap "Scan Desktop QR"' },
-            { n: 3, text: 'Point your camera at the QR code on the left' },
-            { n: 4, text: 'Type the 6-digit PIN shown on this screen into your phone' },
-            { n: 5, text: 'Your data will sync automatically in a few seconds' },
+            { n: 1, text: t(lang, 'qrsync.step1') },
+            { n: 2, text: t(lang, 'qrsync.step2') },
+            { n: 3, text: t(lang, 'qrsync.step3') },
+            { n: 4, text: t(lang, 'qrsync.step4') },
+            { n: 5, text: t(lang, 'qrsync.step5') },
           ].map(({ n, text }) => (
             <div key={n} className="flex items-start gap-3">
               <span
@@ -299,8 +304,8 @@ export default function QRSync() {
             className="mt-6 rounded-xl p-4 text-xs leading-relaxed"
             style={{ background: 'rgb(var(--fl-elev))', border: '1px solid rgb(var(--fl-border) / 0.08)', color: 'rgb(var(--fl-t3))' }}
           >
-            <span className="font-semibold" style={{ color: 'rgb(var(--fl-t2))' }}>Security: </span>
-            QR code expires every 60 seconds. A 6-digit PIN confirms your identity. Both devices must be signed in to the same account.
+            <span className="font-semibold" style={{ color: 'rgb(var(--fl-t2))' }}>{t(lang, 'qrsync.securityTitle')}</span>
+            {t(lang, 'qrsync.securityDesc')}
           </div>
         </div>
       </div>

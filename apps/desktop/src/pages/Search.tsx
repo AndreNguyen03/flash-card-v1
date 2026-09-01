@@ -1,12 +1,14 @@
-﻿import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { Search as SearchIcon, X } from 'lucide-react'
 import { useAppStore } from '../store'
 import { flashcardsApi } from '../api/flashcards'
 import { topicsApi } from '../api/topics'
+import { t } from '@flashlearn/shared-utils'
 import type { Flashcard } from '@flashlearn/shared-types'
 
 export default function GlobalSearch() {
+  const lang = useAppStore((s: any) => s.language) as 'vi'|'en'
   const user = useAppStore((s) => s.user)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Flashcard[]>([])
@@ -18,7 +20,7 @@ export default function GlobalSearch() {
     if (!user) return
     const topics = await topicsApi.getAll(user.id)
     const m: Record<string, string> = {}
-    topics.forEach((t) => { m[t.id] = t.name })
+    topics.forEach((tt) => { m[tt.id] = tt.name })
     setTopicMap(m)
   }, [user])
 
@@ -47,9 +49,9 @@ export default function GlobalSearch() {
       {/* ── Page header ── */}
       <div>
         <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'rgb(var(--fl-t1))' }}>
-          Search
+          {t(lang, 'search.title')}
         </h1>
-        <p className="text-sm mt-1" style={{ color: 'rgb(var(--fl-t2))' }}>Search cards across all topics — question or answer</p>
+        <p className="text-sm mt-1" style={{ color: 'rgb(var(--fl-t2))' }}>{t(lang, 'search.subtitle')}</p>
       </div>
 
       {/* ── Search bar ── */}
@@ -59,7 +61,7 @@ export default function GlobalSearch() {
           autoFocus
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Type to search cards..."
+          placeholder={t(lang, 'search.placeholder')}
           className="w-full pl-10 pr-10 py-2.5 text-sm rounded-xl border transition-colors"
           style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.10)', color: 'rgb(var(--fl-t1))' }}
           onFocus={(e) => { e.target.style.borderColor = 'rgb(var(--fl-accent) / 0.40)' }}
@@ -72,13 +74,13 @@ export default function GlobalSearch() {
         )}
       </div>
 
-      {loading && <p className="text-sm" style={{ color: 'rgb(var(--fl-t3))' }}>Searching…</p>}
+      {loading && <p className="text-sm" style={{ color: 'rgb(var(--fl-t3))' }}>{t(lang, 'search.searching')}</p>}
 
       {!loading && hasSearched && results.length === 0 && query.trim().length >= 2 && (
         <div className="text-center py-12 rounded-xl border" style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.08)' }}>
           <SearchIcon className="w-8 h-8 mx-auto mb-3" style={{ color: 'rgb(var(--fl-t3))' }} />
-          <p className="text-sm font-medium" style={{ color: 'rgb(var(--fl-t1))' }}>No cards found</p>
-          <p className="text-xs mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>No card matches "{query}"</p>
+          <p className="text-sm font-medium" style={{ color: 'rgb(var(--fl-t1))' }}>{t(lang, 'search.noResults')}</p>
+          <p className="text-xs mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>{t(lang, 'search.noMatch', { query })}</p>
         </div>
       )}
 
@@ -91,15 +93,15 @@ export default function GlobalSearch() {
         }, {})
         return (
           <div className="space-y-5">
-            <p className="text-xs" style={{ color: 'rgb(var(--fl-t3))' }}>{results.length} {results.length === 1 ? 'result' : 'results'} across {Object.keys(grouped).length} {Object.keys(grouped).length === 1 ? 'topic' : 'topics'}</p>
+            <p className="text-xs" style={{ color: 'rgb(var(--fl-t3))' }}>{t(lang, 'search.results', { count: String(results.length), topics: String(Object.keys(grouped).length) })}</p>
             {Object.entries(grouped).map(([topicId, cards]) => (
               <div key={topicId}>
                 <div className="flex items-center gap-2 mb-2">
                   <Link to={`/topics/${topicId}`} className="flex items-center gap-1.5 hover:opacity-80 transition-opacity">
                     <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ background: 'rgb(var(--fl-accent) / 0.12)', color: 'rgb(var(--fl-accent))' }}>
-                      {topicMap[topicId] ?? 'Topic'}
+                      {topicMap[topicId] ?? t(lang, 'search.topicFallback')}
                     </span>
-                    <span className="text-[11px]" style={{ color: 'rgb(var(--fl-t3))' }}>{cards.length} {cards.length === 1 ? 'result' : 'results'}</span>
+                    <span className="text-[11px]" style={{ color: 'rgb(var(--fl-t3))' }}>{cards.length} {cards.length === 1 ? t(lang, 'search.result') : t(lang, 'search.resultsLabel')}</span>
                   </Link>
                 </div>
                 <div className="space-y-2">
@@ -107,13 +109,14 @@ export default function GlobalSearch() {
                     <Link
                       key={c.id}
                       to={`/topics/${c.topicId}`}
-                      className="block rounded-xl border p-4 transition-all duration-100"
+                      className="block rounded-xl border p-4 transition-all duration-100 group"
                       style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.08)' }}
                       onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = 'rgb(var(--fl-border) / 0.14)'; (e.currentTarget as HTMLElement).style.background = 'rgb(var(--fl-elev))' }}
                       onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = 'rgb(var(--fl-border) / 0.08)'; (e.currentTarget as HTMLElement).style.background = 'rgb(var(--fl-surface))' }}
                     >
                       <p className="text-sm font-semibold" style={{ color: 'rgb(var(--fl-t1))' }}>{c.question}</p>
                       <p className="text-sm mt-1 line-clamp-2" style={{ color: 'rgb(var(--fl-t2))' }}>{c.answer}</p>
+                      <span className="text-[11px] mt-2 inline-block opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: 'rgb(var(--fl-t3))' }}>{t(lang, 'search.open')}</span>
                     </Link>
                   ))}
                 </div>
@@ -124,7 +127,7 @@ export default function GlobalSearch() {
       })()}
 
       {!hasSearched && !loading && (
-        <p className="text-xs" style={{ color: 'rgb(var(--fl-t3))' }}>Type at least 2 characters to search.</p>
+        <p className="text-xs" style={{ color: 'rgb(var(--fl-t3))' }}>{t(lang, 'search.hint')}</p>
       )}
     </div>
   )
