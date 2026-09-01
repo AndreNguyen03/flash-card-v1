@@ -8,12 +8,16 @@ export interface Database {
           name: string
           created_at: string
           updated_at: string
+          exam_date: string | null
+          daily_goal: number | null
           deleted_at: string | null
         }
         Insert: {
           id?: string
           user_id: string
           name: string
+          exam_date?: string | null
+          daily_goal?: number | null
           created_at?: string
           updated_at?: string
           deleted_at?: string | null
@@ -22,6 +26,8 @@ export interface Database {
           id?: string
           user_id?: string
           name?: string
+          exam_date?: string | null
+          daily_goal?: number | null
           updated_at?: string
           deleted_at?: string | null
         }
@@ -40,6 +46,10 @@ export interface Database {
           next_review_at: string
           created_at: string
           updated_at: string
+          ease_factor: number
+          interval_days: number
+          reps: number
+          lapses: number
         }
         Insert: {
           id?: string
@@ -53,6 +63,10 @@ export interface Database {
           next_review_at?: string
           created_at?: string
           updated_at?: string
+          ease_factor?: number
+          interval_days?: number
+          reps?: number
+          lapses?: number
         }
         Update: {
           id?: string
@@ -65,6 +79,10 @@ export interface Database {
           review_level?: number
           next_review_at?: string
           updated_at?: string
+          ease_factor?: number
+          interval_days?: number
+          reps?: number
+          lapses?: number
         }
         Relationships: []
       }

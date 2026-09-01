@@ -18,7 +18,10 @@ export interface ParseResult {
  * Empty lines are skipped.
  * Lines starting with # are comments.
  */
-export function parseImportText(input: string): ParseResult {
+import { normalizeText } from './textNormalize'
+import type { Language } from './i18n'
+
+export function parseImportText(input: string, lang: Language = 'vi'): ParseResult {
   const lines = input.split(/\r?\n/)
   const valid: ParsedCard[] = []
   const errors: ParseResult['errors'] = []
@@ -52,6 +55,10 @@ export function parseImportText(input: string): ParseResult {
       errors.push({ line: i + 1, raw, reason: 'Missing separator. Use "question | answer"' })
       continue
     }
+
+    // Language-aware normalization (NFC, whitespace, punctuation)
+    q = normalizeText(q, lang)
+    a = normalizeText(a, lang)
 
     if (!q || !a) {
       errors.push({ line: i + 1, raw, reason: 'Both question and answer required' })
