@@ -23,6 +23,10 @@ export const routes: RouteObject[] = [
             lazy: () => import('../pages/TopicDetail').then((m) => ({ Component: m.default })),
           },
           {
+            path: 'review',
+            lazy: () => import('../pages/ReviewCenter').then((m) => ({ Component: m.default })),
+          },
+          {
             path: 'study/:topicId',
             lazy: () => import('../pages/Study').then((m) => ({ Component: m.default })),
           },
@@ -47,15 +51,35 @@ export const routes: RouteObject[] = [
             lazy: () => import('../pages/QRSync').then((m) => ({ Component: m.default })),
           },
           {
+            path: 'pricing',
+            lazy: () => import('../pages/Pricing').then((m) => ({ Component: m.default })),
+          },
+          {
+            path: 'success',
+            lazy: () => import('../pages/Success').then((m) => ({ Component: m.default })),
+          },
+          {
             path: 'overlay',
             lazy: () => import('../pages/Overlay').then((m) => ({ Component: m.default })),
           },
+          {
+            path: '*',
+            lazy: () => import('../pages/NotFound').then((m) => ({ Component: m.default })),
+          },
         ],
+      },
+      {
+        path: '*',
+        lazy: () => import('../pages/NotFound').then((m) => ({ Component: m.default })),
       },
     ],
   },
   {
     path: '/login',
     lazy: () => import('../pages/Login').then((m) => ({ Component: m.default })),
+  },
+  {
+    path: '*',
+    lazy: () => import('../pages/NotFound').then((m) => ({ Component: m.default })),
   },
 ]
