@@ -1,8 +1,10 @@
 import { useMemo } from 'react'
+import { useAppStore } from '../../store'
+import { t } from '@flashlearn/shared-utils'
 
 type Props = {
   data: Record<string, number> // YYYY-MM-DD -> count
-  weeks?: number // default 53 ~ 1 năm kiểu GitHub
+  weeks?: number
   title?: string
 }
 
@@ -18,15 +20,22 @@ function level(count: number) {
   return 4
 }
 
-const bgByLevel = [
-  'rgb(var(--fl-elev))',            // 0 — xám xịn nhẹ, viền rõ để không chìm
-  'rgba(124,92,255,0.28)',           // 1 — tím nhạt
-  'rgba(124,92,255,0.55)',           // 2 — tím
-  'rgba(99,102,241,0.85)',           // 3 — tím đậm
-  'linear-gradient(135deg, #7C3AED 0%, #6366F1 55%, #06B6D4 100%)', // 4 — tím neon -> cyan rực như GitHub xanh
-]
+const GAP = 2
+const LABEL_COL_W = 22
 
-export function ContributionHeatmap({ data, weeks = 53, title = 'Activity' }: Props) {
+const colorByLevel = [
+  'transparent',
+  'rgba(139,92,246,0.32)',
+  'rgba(124,92,255,0.60)',
+  '#6366F1',
+  undefined,
+]
+const GRAD4 = 'linear-gradient(135deg, #7C3AED 0%, #6366F1 55%, #06B6D4 100%)'
+
+export function ContributionHeatmap({ data, weeks = 53, title }: Props) {
+  const lang = useAppStore((s: any) => s.language) as 'vi'|'en'
+  const locale = lang === 'vi' ? 'vi-VN' : 'en-US'
+
   const { days, months, start, end } = useMemo(() => {
     const today = new Date()
     today.setHours(0, 0, 0, 0)
@@ -42,89 +51,143 @@ export function ContributionHeatmap({ data, weeks = 53, title = 'Activity' }: Pr
       const k = toKey(d)
       days.push({ date: new Date(d), key: k, count: data[k] ?? 0 })
     }
+
     const months: { label: string; col: number }[] = []
     let lastMonth = -1
     days.forEach((d, i) => {
       const m = d.date.getMonth()
       if (m !== lastMonth && d.date.getDate() <= 7) {
-        months.push({ label: d.date.toLocaleString('en', { month: 'short' }), col: Math.floor(i / 7) })
+        const monthLabel = lang === 'vi'
+          ? `Th${d.date.getMonth() + 1}`
+          : d.date.toLocaleString(locale, { month: 'short' })
+        months.push({ label: monthLabel, col: Math.floor(i / 7) })
         lastMonth = m
       }
     })
     return { days, months, start, end }
-  }, [data, weeks])
+  }, [data, weeks, locale])
 
   const total = Object.values(data).reduce((a, b) => a + b, 0)
-  const isFullYear = weeks >= 52
   const yearLabel = start.getFullYear() === end.getFullYear()
     ? `${start.getFullYear()}`
     : `${start.getFullYear()} – ${end.getFullYear()}`
-  const fmt = (d: Date) => d.toLocaleDateString('vi-VN', { day: '2-digit', month: 'short', year: 'numeric' })
+  const fmt = (d: Date) => d.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' })
+  const displayTitle = title
+    ? `${title} · ${yearLabel}`
+    : t(lang, 'heatmap.activity', { year: yearLabel })
+
+  // Mon / Wed / Fri only (GitHub style)
+  const dayLabels = lang === 'vi'
+    ? ['', 'T2', '', 'T4', '', 'T6', '']
+    : ['', 'Mon', '', 'Wed', '', 'Fri', '']
+
+  const monthMap = new Map(months.map(m => [m.col, m.label]))
 
   return (
-    <div className="rounded-xl border p-4" style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.08)', borderRadius: '16px' }}>
-      <div className="flex justify-between items-start gap-3 mb-3">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: 'rgb(var(--fl-t3))' }}>
-            {title} · {yearLabel}
-          </p>
-          <p className="text-[11px] mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>
-            {fmt(start)} → {fmt(end)}
-          </p>
-        </div>
-        <p className="text-xs shrink-0" style={{ color: 'rgb(var(--fl-t3))' }}>
-          {total} reviews · {isFullYear ? 'last year' : `last ${weeks} weeks`}
+    <div
+      className="rounded-xl border"
+      style={{
+        background: 'rgb(var(--fl-surface))',
+        borderColor: 'rgb(var(--fl-border) / 0.10)',
+        borderRadius: 16,
+        boxShadow: '0 2px 12px rgba(0,0,0,0.10)',
+        padding: '14px 16px 12px',
+      }}
+    >
+      {/* Header */}
+      <div className="flex justify-between items-center gap-3 mb-4">
+        <p className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: 'rgb(var(--fl-t3))' }}>
+          {displayTitle}
+        </p>
+        <p className="text-[11px] shrink-0" style={{ color: 'rgb(var(--fl-t3))' }}>
+          {total} {lang === 'vi' ? 'lượt ôn' : 'reviews'}
         </p>
       </div>
 
-      {/* vừa khít, không cần kéo ngang — 53 tuần co lại vừa container */}
-      <div className="w-full">
-        {/* month labels */}
-        <div className="relative mb-1 w-full" style={{ height: 14 }}>
-          {months.map((m) => (
-            <span key={`${m.label}-${m.col}`} className="absolute text-[10px] hidden sm:block" style={{ left: `${(m.col / weeks) * 100}%`, color: 'rgb(var(--fl-t3))' }}>
-              {m.label}
+      {/* Month labels row — spacer + 53 columns to align with grid below */}
+      <div style={{ display: 'flex', gap: GAP, marginBottom: 4 }}>
+        <div style={{ width: LABEL_COL_W, flexShrink: 0 }} />
+        <div style={{ flex: 1, display: 'grid', gridTemplateColumns: `repeat(${weeks}, 1fr)`, height: 14 }}>
+          {Array.from({ length: weeks }).map((_, col) => (
+            <span
+              key={col}
+              style={{ fontSize: 9, color: 'rgb(var(--fl-t3))', overflow: 'hidden', whiteSpace: 'nowrap' }}
+            >
+              {monthMap.get(col) ?? ''}
             </span>
           ))}
         </div>
-
-        {/* grid — tự co theo container, không scroll */}
-        <div className="grid gap-[2px] w-full" style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` }}>
-          {Array.from({ length: weeks }).map((_, col) =>
-            Array.from({ length: 7 }).map((_, row) => {
-              const idx = col * 7 + row
-              const d = days[idx]
-              if (!d) return <div key={`${col}-${row}`} />
-              const lv = level(d.count)
-              const isGrad = lv === 4
-              return (
-                <div
-                  key={d.key}
-                  title={`${fmt(d.date)}: ${d.count} review${d.count !== 1 ? 's' : ''}`}
-                  aria-label={`${fmt(d.date)}: ${d.count} reviews`}
-                  className="transition-all duration-100 hover:brightness-125 hover:scale-[1.15] hover:z-10 aspect-square cursor-pointer"
-                  style={{
-                    background: isGrad ? undefined : bgByLevel[lv] as string,
-                    backgroundImage: isGrad ? bgByLevel[lv] as string : undefined,
-                    border: lv === 0 ? '1px solid rgb(var(--fl-border) / 0.14)' : lv === 4 ? '1px solid rgba(255,255,255,0.14)' : '1px solid transparent',
-                    borderRadius: 3,
-                    boxShadow: lv >= 3 ? '0 0 6px rgba(99,102,241,0.30)' : 'none',
-                    minWidth: 0,
-                  }}
-                />
-              )
-            })
-          )}
-        </div>
       </div>
 
-      <div className="flex items-center gap-1.5 mt-3 justify-end">
-        <span className="text-[10px]" style={{ color: 'rgb(var(--fl-t3))' }}>Less</span>
-        {bgByLevel.map((bg, i) => {
-          const isGrad = i === 4
-          return <div key={i} style={{ width: 11, height: 11, background: isGrad ? undefined : bg as string, backgroundImage: isGrad ? bg as string : undefined, borderRadius: 3, border: i === 0 ? '1px solid rgb(var(--fl-border) / 0.14)' : i === 4 ? '1px solid rgba(255,255,255,0.14)' : '1px solid transparent', boxShadow: i >= 3 ? '0 0 6px rgba(99,102,241,0.35)' : 'none' }} />
-        })}
-        <span className="text-[10px]" style={{ color: 'rgb(var(--fl-t3))' }}>More</span>
+      {/* Main grid: [day-label col] [53 week cols] — all in one grid so rows self-align */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: `${LABEL_COL_W}px repeat(${weeks}, 1fr)`,
+          gap: GAP,
+        }}
+      >
+        {Array.from({ length: 7 }).flatMap((_, row) => [
+          /* Day label */
+          <div
+            key={`lbl-${row}`}
+            style={{
+              fontSize: 9,
+              color: 'rgb(var(--fl-t3))',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'flex-end',
+              paddingRight: 4,
+              lineHeight: 1,
+            }}
+          >
+            {dayLabels[row]}
+          </div>,
+
+          /* 53 data cells for this row */
+          ...Array.from({ length: weeks }).map((_, col) => {
+            const idx = col * 7 + row
+            const d = days[idx]
+            if (!d) return <div key={`empty-${col}-${row}`} style={{ aspectRatio: '1/1' }} />
+            const lv = level(d.count)
+            return (
+              <div
+                key={d.key}
+                title={`${fmt(d.date)}: ${d.count} review${d.count !== 1 ? 's' : ''}`}
+                aria-label={`${fmt(d.date)}: ${d.count} reviews`}
+                style={{
+                  aspectRatio: '1 / 1',
+                  background: lv === 4 ? undefined : colorByLevel[lv] as string,
+                  backgroundImage: lv === 4 ? GRAD4 : undefined,
+                  borderRadius: 2,
+                  border: lv === 0 ? '1px solid rgb(var(--fl-border) / 0.28)' : 'none',
+                  cursor: d.count > 0 ? 'pointer' : 'default',
+                  transition: 'filter 0.1s, transform 0.1s',
+                }}
+                className={d.count > 0 ? 'hover:brightness-110 hover:scale-110' : ''}
+              />
+            )
+          }),
+        ])}
+      </div>
+
+      {/* Legend */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 10, justifyContent: 'flex-end' }}>
+        <span style={{ fontSize: 9, color: 'rgb(var(--fl-t3))' }}>{t(lang, 'heatmap.less')}</span>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <div
+            key={i}
+            style={{
+              width: 11,
+              height: 11,
+              background: i === 4 ? undefined : colorByLevel[i] as string,
+              backgroundImage: i === 4 ? GRAD4 : undefined,
+              borderRadius: 2,
+              border: i === 0 ? '1px solid rgb(var(--fl-border) / 0.28)' : 'none',
+            }}
+          />
+        ))}
+        <span style={{ fontSize: 9, color: 'rgb(var(--fl-t3))' }}>{t(lang, 'heatmap.more')}</span>
       </div>
     </div>
   )

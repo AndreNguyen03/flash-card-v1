@@ -1,18 +1,11 @@
-﻿import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAppStore } from '../store'
+import { t } from '@flashlearn/shared-utils'
 import { dashboardApi, getHeatmap } from '../api/dashboard'
 import { useRealtimeSync } from '../hooks/useRealtimeSync'
 import { ContributionHeatmap } from '../components/ui/heatmap'
 import type { DashboardStats } from '@flashlearn/shared-types'
-
-function SectionLabel({ children }: { children: string }) {
-  return (
-    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] mb-3" style={{ color: 'rgb(var(--fl-t3))' }}>
-      {children}
-    </p>
-  )
-}
 
 function SCard({
   label, value, sub, to, accent, onClick,
@@ -22,7 +15,7 @@ function SCard({
   const inner = (
     <div
       className="rounded-xl border p-5 flex flex-col gap-1.5 transition-all duration-100"
-      style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.08)', borderRadius: '16px' }}
+      style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.08)', borderRadius: '16px', boxShadow: '0 2px 10px rgba(0,0,0,0.14), 0 0 0 1px rgba(255,255,255,0.03)' }}
       onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = 'rgb(var(--fl-border) / 0.14)' }}
       onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = 'rgb(var(--fl-border) / 0.08)' }}
     >
@@ -37,9 +30,9 @@ function SCard({
 }
 
 function FocusCard({
-  title, count, cta, to, emptyHint, busy,
+  title, count, cta, to, emptyHint, busy, lang,
 }: {
-  title: string; count: number; cta: string; to: string; emptyHint: string; busy?: boolean
+  title: string; count: number; cta: string; to: string; emptyHint: string; busy?: boolean; lang: 'vi'|'en'
 }) {
   const hasCards = count > 0
   return (
@@ -61,7 +54,7 @@ function FocusCard({
           </p>
           <p className="text-3xl font-semibold tracking-tight" style={{ color: hasCards ? 'rgb(var(--fl-t1))' : 'rgb(var(--fl-t2))' }}>
             {count}
-            <span className="text-base font-medium ml-1.5" style={{ color: 'rgb(var(--fl-t3))' }}>{count === 1 ? 'card' : 'cards'}</span>
+            <span className="text-base font-medium ml-1.5" style={{ color: 'rgb(var(--fl-t3))' }}>{count === 1 ? t(lang, 'common.card') : t(lang, 'common.cards')}</span>
           </p>
         </div>
         {hasCards && !busy && (
@@ -74,13 +67,14 @@ function FocusCard({
         )}
       </div>
       <p className="text-xs leading-relaxed" style={{ color: 'rgb(var(--fl-t2))' }}>
-        {hasCards ? (title === 'Due Today' ? 'Ready for review — spaced repetition picks this moment.' : 'Cards with >30% error rate — strengthen them.') : emptyHint}
+        {hasCards ? (title === t(lang, 'dashboard.dueToday') ? t(lang, 'dashboard.readyHint') : t(lang, 'dashboard.weakHint')) : emptyHint}
       </p>
     </Link>
   )
 }
 
 export default function Dashboard() {
+  const lang = useAppStore((s) => s.language) as 'vi'|'en'
   const user = useAppStore((s) => s.user)
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [heatmap, setHeatmap] = useState<Record<string, number>>({})
@@ -93,61 +87,59 @@ export default function Dashboard() {
       setLoading(true); setError(null)
       const [s, h] = await Promise.all([dashboardApi.getStats(user.id), getHeatmap(user.id)])
       setStats(s); setHeatmap(h)
-    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to load stats') }
+    } catch (err) { setError(err instanceof Error ? err.message : t(lang, 'common.failedLoad')) }
     finally { setLoading(false) }
-  }, [user])
+  }, [user, lang])
 
   useEffect(() => { load() }, [load])
   useRealtimeSync(user?.id, ['topics', 'flashcards', 'review_logs'], load)
 
   if (!user) return null
 
-  // Determine primary focus: Weak > Due > progress — gọn nhưng giàu thông tin
   const focus = (() => {
     if (!stats) return null
     const est = (n: number) => `~${Math.max(2, Math.ceil(n * 1.2))} min`
     if (stats.weakFlashcards > 0) return {
-      title: 'Strengthen Weak Cards',
-      sub: `${stats.weakFlashcards} ${stats.weakFlashcards === 1 ? 'card needs' : 'cards need'} attention`,
-      meta: `${stats.dueFlashcards} due · ${stats.weakFlashcards} weak · ${est(stats.weakFlashcards)} · ${stats.reviewsToday} done today`,
-      to: '/study/weak', cta: 'Start Review', accent: true
+      title: t(lang, 'dashboard.weakCards'),
+      sub: t(lang, 'dashboard.cardsNeedAttention', { count: stats.weakFlashcards }),
+      meta: `${stats.dueFlashcards} ${t(lang, 'common.cards')} · ${stats.weakFlashcards} ${t(lang, 'common.cards')} · ${est(stats.weakFlashcards)} · ${stats.reviewsToday} ${t(lang, 'common.cards')}`,
+      to: '/study/weak', cta: t(lang, 'dashboard.strengthenWeak'), accent: true
     }
     if (stats.dueFlashcards > 0) return {
-      title: 'Due Today',
-      sub: `${stats.dueFlashcards} ${stats.dueFlashcards === 1 ? 'card due' : 'cards due'} · keep your streak alive`,
-      meta: `${stats.dueFlashcards} due · ${stats.weakFlashcards} weak · ${est(stats.dueFlashcards)} · streak ${stats.currentStreak}d`,
-      to: '/study/due', cta: 'Study Now', accent: true
+      title: t(lang, 'dashboard.dueToday'),
+      sub: t(lang, 'dashboard.cardsDue', { count: stats.dueFlashcards }),
+      meta: `${stats.dueFlashcards} ${t(lang, 'common.cards')} · ${stats.weakFlashcards} ${t(lang, 'common.cards')} · ${est(stats.dueFlashcards)} · ${t(lang, 'common.streak')} ${stats.currentStreak}d`,
+      to: '/study/due', cta: t(lang, 'dashboard.startReview'), accent: true
     }
     if (stats.reviewsToday === 0) return {
-      title: 'Start fresh',
-      sub: 'No cards due — build a mixed session from your library',
-      meta: `${stats.totalFlashcards} cards in ${stats.totalTopics} topics`,
-      to: '/study/mixed', cta: 'Mixed Review', accent: false
+      title: t(lang, 'dashboard.startFresh'),
+      sub: t(lang, 'dashboard.noCardsDueDesc'),
+      meta: t(lang, 'dashboard.cardsInLibrary', { count: stats.totalFlashcards }),
+      to: '/study/mixed', cta: t(lang, 'nav.mixed'), accent: false
     }
     return {
-      title: 'All caught up',
-      sub: `You reviewed ${stats.reviewsToday} today`,
-      meta: `Best streak ${stats.longestStreak}d · ${stats.totalFlashcards} cards total`,
-      to: '/study/weak', cta: 'Review Weak', accent: false
+      title: t(lang, 'dashboard.allSet'),
+      sub: t(lang, 'dashboard.reviewedToday', { count: stats.reviewsToday }),
+      meta: `${t(lang, 'dashboard.best')} ${stats.longestStreak}d · ${t(lang, 'dashboard.cardsInLibrary', { count: stats.totalFlashcards })}`,
+      to: '/study/weak', cta: t(lang, 'dashboard.weakCards'), accent: false
     }
   })()
 
   return (
     <div className="w-full max-w-5xl xl:max-w-6xl mx-auto px-8 py-8 flex flex-col h-full min-h-0">
-      {/* ── Page header ── */}
       <div className="shrink-0 mb-7">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] mb-1" style={{ color: 'rgb(var(--fl-t3))' }}>Dashboard</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] mb-1" style={{ color: 'rgb(var(--fl-t3))' }}>{t(lang, 'nav.dashboard')}</p>
         <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'rgb(var(--fl-t1))' }}>
           {(() => {
             const h = new Date().getHours()
-            const greeting = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+            const greeting = h < 12 ? t(lang, 'dashboard.greetingMorning') : h < 17 ? t(lang, 'dashboard.greetingAfternoon') : t(lang, 'dashboard.greetingEvening')
             const name = user?.email?.split('@')[0] ?? ''
             const display = name.charAt(0).toUpperCase() + name.slice(1)
             return `${greeting}${display ? `, ${display}` : ''}.`
           })()}
         </h1>
         <p className="text-sm mt-1" style={{ color: 'rgb(var(--fl-t2))' }}>
-          What should you study right now?
+          {t(lang, 'dashboard.whatStudy')}
         </p>
       </div>
 
@@ -169,19 +161,17 @@ export default function Dashboard() {
           <div className="w-20 h-20 rounded-2xl flex items-center justify-center mb-5" style={{ background: 'rgba(99,102,241,0.10)', border: '1px solid rgba(99,102,241,0.18)' }}>
             <span style={{ fontSize: 36 }}>✦</span>
           </div>
-          <h2 className="text-xl font-semibold mb-2 tracking-tight" style={{ color: 'rgb(var(--fl-t1))' }}>Welcome to FlashLearn</h2>
+          <h2 className="text-xl font-semibold mb-2 tracking-tight" style={{ color: 'rgb(var(--fl-t1))' }}>{t(lang, 'dashboard.welcome')}</h2>
           <p className="text-sm mb-8 max-w-sm leading-relaxed" style={{ color: 'rgb(var(--fl-t2))' }}>
-            Create your first topic to start building a flashcard library. Add cards, then study with spaced repetition.
+            {t(lang, 'dashboard.welcomeDesc')}
           </p>
           <Link to="/topics" className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold text-white" style={{ background: 'rgb(var(--fl-accent))', boxShadow: '0 4px 16px rgba(99,102,241,0.35)' }}>
-            Create your first topic →
+            {t(lang, 'dashboard.createFirst')}
           </Link>
         </div>
       ) : stats && focus ? (
         <div className="flex-1 flex flex-col gap-5 min-h-0">
-          {/* ── 1. PRIMARY FOCUS — to hơn, nổi bật */}
           <section className="shrink-0">
-            <SectionLabel>Today&apos;s Focus</SectionLabel>
             <Link
               to={focus.to}
               className="block rounded-2xl border p-7 md:p-8 transition-all duration-100 group"
@@ -195,7 +185,7 @@ export default function Dashboard() {
               <div className="flex items-start justify-between gap-6">
                 <div className="min-w-0">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.12em] mb-2" style={{ color: focus.accent ? 'rgb(var(--fl-accent))' : 'rgb(var(--fl-t3))' }}>
-                    {focus.title === 'All caught up' ? "You're all set" : 'Next up'}
+                    {focus.title === t(lang, 'dashboard.allSet') ? t(lang, 'dashboard.allSet') : t(lang, 'dashboard.nextUp')}
                   </p>
                   <h2 className="text-2xl md:text-[28px] font-bold tracking-tight leading-tight" style={{ color: 'rgb(var(--fl-t1))' }}>
                     {focus.title}
@@ -203,10 +193,10 @@ export default function Dashboard() {
                   <p className="text-[15px] mt-2 leading-relaxed" style={{ color: 'rgb(var(--fl-t2))' }}>
                     {focus.sub}
                   </p>
-                  <p className="text-xs mt-3 flex items-center gap-2 flex-wrap" style={{ color: 'rgb(var(--fl-t3))' }}>
+                  <p className="text-xs mt-3 flex items-center gap-2 flex-wrap" style={{ color: 'rgb(var(--fl-t2))' }}>
                     <span>{focus.meta}</span>
                     <span className="w-1 h-1 rounded-full" style={{ background: 'rgb(var(--fl-border) / 0.20)' }} />
-                    <span>{stats.totalFlashcards} cards in library</span>
+                    <span>{t(lang, 'dashboard.cardsInLibrary', { count: stats.totalFlashcards })}</span>
                   </p>
                 </div>
                 <span
@@ -219,28 +209,14 @@ export default function Dashboard() {
             </Link>
           </section>
 
-          {/* ── 2. Due / Weak — secondary */}
-          <section className="shrink-0">
-            <SectionLabel>Review queue</SectionLabel>
-            <div className="grid grid-cols-2 gap-3">
-              <FocusCard title="Due Today" count={stats.dueFlashcards} cta="Study now →" to="/study/due" emptyHint="All caught up." />
-              <FocusCard title="Weak Cards" count={stats.weakFlashcards} cta="Strengthen →" to="/study/weak" emptyHint="No weak cards." />
-            </div>
-          </section>
-
-          {/* ── 3. Progress — gọn 1 hàng */}
-          <section className="shrink-0">
-            <SectionLabel>Progress</SectionLabel>
+          <section className="shrink-0 space-y-3">
             <div className="grid grid-cols-3 gap-3">
-              <SCard label="Reviewed today" value={stats.reviewsToday} sub={stats.reviewsToday === 0 ? 'Start' : 'Keep going'} accent={stats.reviewsToday > 0 ? '#818CF8' : undefined} />
-              <SCard label="Streak" value={`${stats.currentStreak}d`} sub={stats.currentStreak === 0 ? 'Begin' : `${stats.currentStreak}d run`} accent={stats.currentStreak > 0 ? '#F59E0B' : undefined} />
-              <SCard label="Best" value={`${stats.longestStreak}d`} sub="Personal best" />
+              <SCard label={t(lang, 'dashboard.today')} value={stats.reviewsToday} sub={stats.reviewsToday === 0 ? t(lang, 'dashboard.begin') : t(lang, 'dashboard.keepGoing')} accent={stats.reviewsToday > 0 ? '#818CF8' : undefined} />
+              <SCard label={t(lang, 'common.streak')} value={`${stats.currentStreak}d`} sub={stats.currentStreak === 0 ? t(lang, 'dashboard.begin') : `${stats.currentStreak}d`} accent={stats.currentStreak > 0 ? '#F59E0B' : undefined} />
+              <SCard label={t(lang, 'dashboard.best')} value={`${stats.longestStreak}d`} sub={t(lang, 'dashboard.best')} />
             </div>
-          </section>
-
-          <div className="shrink-0">
             <ContributionHeatmap data={heatmap} />
-          </div>
+          </section>
         </div>
       ) : null}
     </div>
