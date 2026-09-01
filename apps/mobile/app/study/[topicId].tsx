@@ -9,21 +9,23 @@ import { topicsApi } from '@/api/topics'
 import { useColors } from '@/lib/colors'
 import { useToast } from '@/hooks/useToast'
 import { Toast } from '@/components/Toast'
+import { t } from '@flashlearn/shared-utils'
 import type { Flashcard, ReviewRating, User } from '@flashlearn/shared-types'
-
-const RATINGS: { label: string; value: ReviewRating; bg: string; text: string }[] = [
-  { label: 'Again', value: 'again', bg: 'rgba(248,113,113,0.12)', text: '#F87171' },
-  { label: 'Hard',  value: 'hard',  bg: 'rgba(252,211,77,0.12)',  text: '#FCD34D' },
-  { label: 'Good',  value: 'good',  bg: 'rgba(52,211,153,0.12)',  text: '#34D399' },
-  { label: 'Easy',  value: 'easy',  bg: 'rgba(129,140,248,0.12)', text: '#818CF8' },
-]
 
 export default function Study() {
   const { topicId } = useLocalSearchParams<{ topicId: string }>()
+  const lang = useAppStore((s: any) => s.language) as 'vi'|'en'
   const user = useAppStore((s: { user: User | null }) => s.user)
   const c    = useColors()
   const insets = useSafeAreaInsets()
   const { toast: toastMsg, show: showToast } = useToast()
+
+  const RATINGS: { label: string; value: ReviewRating; bg: string; text: string }[] = [
+    { label: t(lang, 'study.again'), value: 'again', bg: c.elevated, text: c.t2 },
+    { label: t(lang, 'study.hard'),  value: 'hard',  bg: c.elevated, text: c.t2 },
+    { label: t(lang, 'study.good'),  value: 'good',  bg: c.accent, text: '#fff' },
+    { label: t(lang, 'study.easy'),  value: 'easy',  bg: c.accent + '22', text: c.accent },
+  ]
 
   const [topicName, setTopicName] = useState('')
   const [cards, setCards]           = useState<Flashcard[]>([])
@@ -47,9 +49,9 @@ export default function Study() {
       const [topic, data] = await Promise.all([topicsApi.getById(topicId), flashcardsApi.getByTopic(topicId)])
       setTopicName(topic?.name ?? ''); setCards(data); setIndex(0)
       setShowingBack(false); setRevealed(false); setDone(false); flipAnim.setValue(1)
-    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to load') }
+    } catch (err) { setError(err instanceof Error ? err.message : t(lang, 'common.failedLoad')) }
     finally { setLoading(false) }
-  }, [user, topicId])
+  }, [user, topicId, lang])
 
   useEffect(() => { load() }, [load])
 
@@ -86,39 +88,39 @@ export default function Study() {
       const updated = await flashcardsApi.update(cards[index].id, formQ.trim(), formA.trim())
       setCards(prev => prev.map((x, i) => i === index ? updated : x))
       setEditing(false)
-      showToast('Card updated')
-    } catch { showToast('Failed to update', 'error') }
+      showToast(t(lang, 'study.cardUpdated'))
+    } catch { showToast(t(lang, 'common.failedUpdate'), 'error') }
   }
 
   if (!user) return null
 
   if (loading) return <View style={[s.center, { backgroundColor: c.bg }]}><ActivityIndicator size="large" color={c.accent} /></View>
-  if (error)   return <View style={[s.center, { backgroundColor: c.bg, padding: 32 }]}><Text style={{ color: c.error, marginBottom: 16, textAlign: 'center' }}>{error}</Text><TouchableOpacity onPress={() => router.back()}><Text style={{ color: c.accent }}>← Go back</Text></TouchableOpacity></View>
+  if (error)   return <View style={[s.center, { backgroundColor: c.bg, padding: 32 }]}><Text style={{ color: c.error, marginBottom: 16, textAlign: 'center' }}>{error}</Text><TouchableOpacity onPress={() => router.back()}><Text style={{ color: c.accent }}>← {t(lang, 'common.back')}</Text></TouchableOpacity></View>
 
   if (cards.length === 0) return (
     <View style={[s.center, { backgroundColor: c.bg, padding: 32 }]}>
-      <Text style={{ color: c.t2, textAlign: 'center', marginBottom: 20, fontSize: 14 }}>No cards in this topic yet.</Text>
+      <Text style={{ color: c.t2, textAlign: 'center', marginBottom: 20, fontSize: 14 }}>{t(lang, 'study.noCards')}</Text>
       <TouchableOpacity onPress={() => router.back()} style={{ backgroundColor: c.accent, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10 }}>
-        <Text style={{ color: '#fff', fontWeight: '600' }}>Go back</Text>
+        <Text style={{ color: '#fff', fontWeight: '600' }}>{t(lang, 'common.back')}</Text>
       </TouchableOpacity>
     </View>
   )
 
   if (done) return (
     <View style={[s.center, { backgroundColor: c.bg, padding: 32 }]}>
-      <Text style={{ fontSize: 24, fontWeight: '700', color: c.t1, marginBottom: 6, letterSpacing: -0.3 }}>Session complete</Text>
-      <Text style={{ color: c.t2, marginBottom: 20, fontSize: 14 }}>{cards.length} {cards.length === 1 ? 'card' : 'cards'} reviewed</Text>
+      <Text style={{ fontSize: 24, fontWeight: '700', color: c.t1, marginBottom: 6, letterSpacing: -0.3 }}>{t(lang, 'study.allCaughtUp')}</Text>
+      <Text style={{ color: c.t2, marginBottom: 20, fontSize: 14 }}>{t(lang, 'study.cardsReviewed', { count: cards.length })}</Text>
       <View style={{ flexDirection: 'row', gap: 28, marginBottom: 32 }}>
-        <View style={{ alignItems: 'center' }}><Text style={{ fontSize: 22, fontWeight: '700', color: '#34D399' }}>{ratingCounts.good + ratingCounts.easy}</Text><Text style={{ fontSize: 11, color: c.t3, marginTop: 3 }}>Good + Easy</Text></View>
-        <View style={{ alignItems: 'center' }}><Text style={{ fontSize: 22, fontWeight: '700', color: '#FCD34D' }}>{ratingCounts.hard}</Text><Text style={{ fontSize: 11, color: c.t3, marginTop: 3 }}>Hard</Text></View>
-        <View style={{ alignItems: 'center' }}><Text style={{ fontSize: 22, fontWeight: '700', color: '#F87171' }}>{ratingCounts.again}</Text><Text style={{ fontSize: 11, color: c.t3, marginTop: 3 }}>Again</Text></View>
+        <View style={{ alignItems: 'center' }}><Text style={{ fontSize: 22, fontWeight: '700', color: '#34D399' }}>{ratingCounts.good + ratingCounts.easy}</Text><Text style={{ fontSize: 11, color: c.t3, marginTop: 3 }}>{t(lang, 'common.goodLabel')} + Easy</Text></View>
+        <View style={{ alignItems: 'center' }}><Text style={{ fontSize: 22, fontWeight: '700', color: '#FCD34D' }}>{ratingCounts.hard}</Text><Text style={{ fontSize: 11, color: c.t3, marginTop: 3 }}>{t(lang, 'study.hard')}</Text></View>
+        <View style={{ alignItems: 'center' }}><Text style={{ fontSize: 22, fontWeight: '700', color: '#F87171' }}>{ratingCounts.again}</Text><Text style={{ fontSize: 11, color: c.t3, marginTop: 3 }}>{t(lang, 'study.again')}</Text></View>
       </View>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <TouchableOpacity onPress={() => { load(); setRatingCounts({ again: 0, hard: 0, good: 0, easy: 0 }) }} style={{ backgroundColor: c.accent, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 12 }}>
-          <Text style={{ color: '#fff', fontWeight: '600' }}>Again</Text>
+          <Text style={{ color: '#fff', fontWeight: '600' }}>{t(lang, 'study.again')}</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={() => router.back()} style={{ backgroundColor: c.elevated, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: c.border }}>
-          <Text style={{ color: c.t1, fontWeight: '600' }}>Done</Text>
+          <Text style={{ color: c.t1, fontWeight: '600' }}>{t(lang, 'common.done')}</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -139,7 +141,7 @@ export default function Study() {
         </TouchableOpacity>
         <View style={{ flexDirection:'row', alignItems:'center', gap:6, maxWidth: 160 }}>
           <Ionicons name="layers" size={14} color={c.t3} />
-          <Text style={{ color: c.t3, fontSize: 13 }} numberOfLines={1}>{topicName || 'Study'}</Text>
+          <Text style={{ color: c.t3, fontSize: 13 }} numberOfLines={1}>{topicName || t(lang, 'common.topic')}</Text>
           <Text style={{ color: c.t3, fontSize: 13 }}>{index + 1} / {cards.length}</Text>
         </View>
         <TouchableOpacity
@@ -162,14 +164,14 @@ export default function Study() {
                 <TouchableOpacity onPress={() => { setFormQ(card.question); setFormA(card.answer); setEditing(true) }} style={{ position:'absolute', top:12, right:12, width:32, height:32, borderRadius:9, backgroundColor: c.surface, borderWidth:1, borderColor:c.border, alignItems:'center', justifyContent:'center' }}>
                   <Ionicons name="pencil" size={13} color={c.t2} />
                 </TouchableOpacity>
-                <Text style={[s.answerLabel, { color: c.accent }]}>ANSWER</Text>
+                <Text style={[s.answerLabel, { color: c.accent }]}>{t(lang, 'common.answer').toUpperCase()}</Text>
                 <Text style={[s.mainText, { color: c.t2 }]}>{card.answer}</Text>
-                <Text style={[s.hint, { color: c.t3 }]}>tap to flip ↻</Text>
+                <Text style={[s.hint, { color: c.t3 }]}>{t(lang, 'study.tapToFlip')}</Text>
               </>
             ) : (
               <>
                 <Text style={[s.mainText, { color: c.t1 }]}>{card.question}</Text>
-                <Text style={[s.hint, { color: c.t3 }]}>{revealed ? 'tap to flip ↻' : 'tap to reveal'}</Text>
+                <Text style={[s.hint, { color: c.t3 }]}>{revealed ? t(lang, 'study.tapToFlip') : t(lang, 'study.tapToReveal')}</Text>
               </>
             )}
           </Animated.View>
@@ -177,13 +179,13 @@ export default function Study() {
 
         {cards.length > 1 && (
           <TouchableOpacity onPress={handleSkip} style={{ alignSelf: 'center', paddingHorizontal: 22, paddingVertical: 10, borderRadius: 20, borderWidth: 1, borderColor: c.border, backgroundColor: c.elevated, marginBottom: 8 }}>
-            <Text style={{ fontSize: 13, fontWeight: '500', color: c.t2 }}>Skip this card →</Text>
+            <Text style={{ fontSize: 13, fontWeight: '500', color: c.t2 }}>{t(lang, 'study.skip')}</Text>
           </TouchableOpacity>
         )}
         {revealed && (
           <View style={[s.ratings, { paddingBottom: 6 + insets.bottom }]}>
             {RATINGS.map(({ label, value, bg, text }) => (
-              <TouchableOpacity key={value} onPress={() => handleRate(value)} style={[s.ratingBtn, { backgroundColor: bg }]}>
+              <TouchableOpacity key={value} onPress={() => handleRate(value)} style={[s.ratingBtn, { backgroundColor: bg, borderWidth: 1, borderColor: value === 'good' ? c.accent : value === 'easy' ? c.accent + '30' : c.border }]}>
                 <Text style={[s.ratingLabel, { color: text }]}>{label}</Text>
               </TouchableOpacity>
             ))}
@@ -194,17 +196,17 @@ export default function Study() {
       <Modal visible={editing} transparent animationType="fade" onRequestClose={() => setEditing(false)}>
         <View style={{ flex:1, backgroundColor:'rgba(0,0,0,0.6)', justifyContent:'center', alignItems:'center', padding:20 }}>
           <View style={{ backgroundColor: c.surface, borderWidth:1, borderColor:c.border, borderRadius:20, padding:24, width:'100%' }}>
-            <Text style={{ fontSize:16, fontWeight:'600', color:c.t1, marginBottom:16 }}>Edit Card</Text>
-            <Text style={{ fontSize:12, color:c.t2, marginBottom:6 }}>Question</Text>
+            <Text style={{ fontSize:16, fontWeight:'600', color:c.t1, marginBottom:16 }}>{t(lang, 'topicDetail.editCard')}</Text>
+            <Text style={{ fontSize:12, color:c.t2, marginBottom:6 }}>{t(lang, 'topicDetail.question')}</Text>
             <TextInput value={formQ} onChangeText={setFormQ} placeholderTextColor={c.t3} multiline style={{ backgroundColor:c.elevated, borderWidth:1, borderColor:c.border, borderRadius:10, padding:12, color:c.t1, minHeight:76, textAlignVertical:'top', marginBottom:12 }} />
-            <Text style={{ fontSize:12, color:c.t2, marginBottom:6 }}>Answer</Text>
+            <Text style={{ fontSize:12, color:c.t2, marginBottom:6 }}>{t(lang, 'topicDetail.answer')}</Text>
             <TextInput value={formA} onChangeText={setFormA} placeholderTextColor={c.t3} multiline style={{ backgroundColor:c.elevated, borderWidth:1, borderColor:c.border, borderRadius:10, padding:12, color:c.t1, minHeight:76, textAlignVertical:'top', marginBottom:16 }} />
             <View style={{ flexDirection:'row', justifyContent:'flex-end', gap:10 }}>
               <TouchableOpacity onPress={() => setEditing(false)} style={{ paddingHorizontal:16, paddingVertical:10 }}>
-                <Text style={{ color:c.t2 }}>Cancel</Text>
+                <Text style={{ color:c.t2 }}>{t(lang, 'common.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={handleEditSave} disabled={!formQ.trim() || !formA.trim()} style={{ backgroundColor:c.accent, paddingHorizontal:16, paddingVertical:10, borderRadius:10, opacity: !formQ.trim() || !formA.trim() ? 0.4 : 1 }}>
-                <Text style={{ color:'#fff', fontWeight:'600' }}>Save</Text>
+                <Text style={{ color:'#fff', fontWeight:'600' }}>{t(lang, 'common.save')}</Text>
               </TouchableOpacity>
             </View>
           </View>

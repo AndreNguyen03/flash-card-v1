@@ -13,11 +13,13 @@ import { qrSyncMobileApi, type QRSyncSession } from '@/api/qrSync'
 import { useColors } from '@/lib/colors'
 import { useToast } from '@/hooks/useToast'
 import { Toast } from '@/components/Toast'
+import { t } from '@flashlearn/shared-utils'
 import type { QRPayload, User } from '@flashlearn/shared-types'
 
 type Phase = 'camera' | 'fetching' | 'pin_entry' | 'syncing' | 'complete' | 'error'
 
 export default function QRScanScreen() {
+  const lang = useAppStore((s:any)=>s.language) as 'vi'|'en'
   const user    = useAppStore((s: { user: User | null }) => s.user)
   const c       = useColors()
   const insets  = useSafeAreaInsets()
@@ -60,7 +62,7 @@ export default function QRScanScreen() {
         setSyncProgress(100)
         // Wait for desktop's 'complete' to advance phase
       } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : 'Sync failed on mobile')
+        setErrorMsg(err instanceof Error ? err.message : t(lang, 'qrsync.unknownError'))
         setPhase('error')
       }
     }
@@ -74,12 +76,12 @@ export default function QRScanScreen() {
       if (syncTimerRef.current) clearTimeout(syncTimerRef.current)
       setErrorMsg(
         updated.errorCode === 'WRONG_PIN'
-          ? 'Incorrect PIN — please try again'
-          : updated.errorCode ?? 'Sync failed on desktop',
+          ? t(lang, 'qrsync.incorrectPin')
+          : updated.errorCode ?? t(lang, 'qrsync.syncFailedFallback'),
       )
       setPhase('error')
     }
-  }, [user])
+  }, [user, lang])
 
   // ── QR scan handler ───────────────────────────────────────
   const handleBarCodeScanned = useCallback(async ({ data }: { data: string }) => {
@@ -93,26 +95,26 @@ export default function QRScanScreen() {
         payload = JSON.parse(data) as QRPayload
         if (payload.v !== 1 || !payload.sid || !payload.uid || !payload.exp) throw new Error()
       } catch {
-        throw new Error('Invalid QR code. Please scan the FlashLearn Desktop QR.')
+        throw new Error(t(lang, 'qrsync.invalidQr'))
       }
 
       if (Date.now() / 1000 > payload.exp) {
-        throw new Error('This QR code has expired. Please refresh it on your desktop.')
+        throw new Error(t(lang, 'qrsync.qrExpired'))
       }
 
       if (!user || payload.uid !== user.id) {
-        throw new Error('This QR belongs to a different account. Sign in with the same account on both devices.')
+        throw new Error(t(lang, 'qrsync.qrWrongAccount'))
       }
 
       const fetchedSession = await qrSyncMobileApi.fetchSession(payload.sid)
       if (!fetchedSession) {
-        throw new Error('Session not found. Please refresh the QR on your desktop.')
+        throw new Error(t(lang, 'qrsync.sessionNotFound'))
       }
       if (Date.now() > new Date(fetchedSession.expiresAt).getTime()) {
-        throw new Error('Session expired. Please refresh the QR on your desktop.')
+        throw new Error(t(lang, 'qrsync.sessionExpired'))
       }
       if (fetchedSession.status !== 'pending') {
-        throw new Error('This QR has already been used. Please generate a new one on your desktop.')
+        throw new Error(t(lang, 'qrsync.qrUsed'))
       }
 
       await qrSyncMobileApi.markScanned(fetchedSession.id)
@@ -125,17 +127,17 @@ export default function QRScanScreen() {
       syncTimerRef.current = setTimeout(() => {
         setPhase((prev) => {
           if (prev === 'syncing') {
-            setErrorMsg('Sync may have completed — check Dashboard')
+            setErrorMsg(t(lang, 'qrsync.unknownError'))
             return 'error'
           }
           return prev
         })
       }, 45_000)
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Scan failed. Please try again.')
+      setErrorMsg(err instanceof Error ? err.message : t(lang, 'qrsync.unknownError'))
       setPhase('error')
     }
-  }, [phase, user, handleSessionUpdate])
+  }, [phase, user, handleSessionUpdate, lang])
 
   // ── PIN submission ────────────────────────────────────────
   const handlePinSubmit = useCallback(async () => {
@@ -145,16 +147,16 @@ export default function QRScanScreen() {
     try {
       const accepted = await qrSyncMobileApi.submitPin(session.id, pinInput, session.pin)
       if (!accepted) {
-        setPinError('Incorrect PIN. Check the 6-digit code on your desktop.')
+        setPinError(t(lang, 'qrsync.incorrectPin'))
         setPinInput('')
         setPinLoading(false)
       }
       // Accepted: realtime update drives the next phase
     } catch (err) {
-      setPinError(err instanceof Error ? err.message : 'Failed to verify PIN')
+      setPinError(err instanceof Error ? err.message : t(lang, 'qrsync.unknownError'))
       setPinLoading(false)
     }
-  }, [session, pinInput, pinLoading])
+  }, [session, pinInput, pinLoading, lang])
 
   // ── Retry ─────────────────────────────────────────────────
   const handleRetry = useCallback(() => {
@@ -181,19 +183,19 @@ export default function QRScanScreen() {
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <Ionicons name="camera-outline" size={48} color={c.t3} />
         <Text style={{ color: c.t1, fontSize: 17, fontWeight: '700', marginTop: 16, marginBottom: 8, textAlign: 'center' }}>
-          Camera Access Required
+          {t(lang, 'qrsync.cameraRequired')}
         </Text>
         <Text style={{ color: c.t2, fontSize: 14, textAlign: 'center', lineHeight: 20, marginBottom: 24 }}>
-          FlashLearn needs camera access to scan the QR code from your desktop.
+          {t(lang, 'qrsync.cameraDesc')}
         </Text>
         <TouchableOpacity
           onPress={requestPermission}
           style={{ backgroundColor: c.accent, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 }}
         >
-          <Text style={{ color: '#fff', fontWeight: '600', fontSize: 14 }}>Grant Camera Access</Text>
+          <Text style={{ color: '#fff', fontWeight: '600', fontSize: 14 }}>{t(lang, 'qrsync.grantCamera')}</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 16 }}>
-          <Text style={{ color: c.t3, fontSize: 13 }}>Go Back</Text>
+          <Text style={{ color: c.t3, fontSize: 13 }}>{t(lang, 'common.back')}</Text>
         </TouchableOpacity>
       </SafeAreaView>
     )
@@ -218,10 +220,10 @@ export default function QRScanScreen() {
             <TouchableOpacity onPress={() => router.back()} style={{ padding: 8, marginRight: 8 }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <Ionicons name="arrow-back" size={22} color="#fff" />
             </TouchableOpacity>
-            <Text style={{ color: '#fff', fontSize: 17, fontWeight: '700' }}>Scan QR Code</Text>
+            <Text style={{ color: '#fff', fontSize: 17, fontWeight: '700' }}>{t(lang, 'qrsync.scanQr')}</Text>
           </View>
           <TouchableOpacity onPress={handleSyncLater} style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.12)' }}>
-            <Text style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>Sync Later</Text>
+            <Text style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>{t(lang, 'qrsync.syncLater')}</Text>
           </TouchableOpacity>
         </View>
 
@@ -230,10 +232,10 @@ export default function QRScanScreen() {
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
             <View style={s.scanFrame} />
             <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 14, marginTop: 24, textAlign: 'center', paddingHorizontal: 40 }}>
-              Point your camera at the QR code on your desktop
+              {t(lang, 'qrsync.pointCamera')}
             </Text>
             <TouchableOpacity onPress={handleSyncLater} style={{ marginTop: 24, paddingVertical: 10, paddingHorizontal: 24, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' }}>
-              <Text style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>Sync Later</Text>
+              <Text style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>{t(lang, 'qrsync.syncLater')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -242,9 +244,9 @@ export default function QRScanScreen() {
         {phase === 'fetching' && (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}>
             <ActivityIndicator size="large" color={c.accent} />
-            <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600' }}>Connecting...</Text>
+            <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600' }}>{t(lang, 'qrsync.connecting')}</Text>
             <TouchableOpacity onPress={handleSyncLater} style={{ marginTop: 8, paddingVertical: 8, paddingHorizontal: 20 }}>
-              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13, fontWeight: '500' }}>Sync Later</Text>
+              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13, fontWeight: '500' }}>{t(lang, 'qrsync.syncLater')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -253,7 +255,7 @@ export default function QRScanScreen() {
         {phase === 'syncing' && (
           <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 20 }}>
             <ActivityIndicator size="large" color={c.accent} />
-            <Text style={{ color: c.t1, fontSize: 17, fontWeight: '700' }}>Syncing...</Text>
+            <Text style={{ color: c.t1, fontSize: 17, fontWeight: '700' }}>{t(lang, 'qrsync.syncing')}</Text>
             <View style={{ width: '100%', height: 6, backgroundColor: c.elevated, borderRadius: 3, overflow: 'hidden' }}>
               <View style={{ width: `${syncProgress}%` as `${number}%`, height: '100%', backgroundColor: c.accent, borderRadius: 3 }} />
             </View>
@@ -265,15 +267,15 @@ export default function QRScanScreen() {
         {phase === 'complete' && (
           <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 20 }}>
             <Ionicons name="checkmark-circle" size={72} color="#34D399" />
-            <Text style={{ color: c.t1, fontSize: 22, fontWeight: '800', textAlign: 'center' }}>Sync Complete!</Text>
+            <Text style={{ color: c.t1, fontSize: 22, fontWeight: '800', textAlign: 'center' }}>{t(lang, 'qrsync.syncCompleteTitle')}</Text>
             <Text style={{ color: c.t2, fontSize: 14, textAlign: 'center', lineHeight: 20 }}>
-              Your flashcards are now up to date on both devices.
+              {t(lang, 'qrsync.syncCompleteDesc')}
             </Text>
             <TouchableOpacity
               onPress={() => router.replace('/(tabs)')}
               style={{ backgroundColor: c.accent, paddingHorizontal: 36, paddingVertical: 14, borderRadius: 14, marginTop: 8 }}
             >
-              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>Done</Text>
+              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>{t(lang, 'qrsync.done')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -282,18 +284,18 @@ export default function QRScanScreen() {
         {phase === 'error' && (
           <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 20 }}>
             <Ionicons name="alert-circle" size={72} color={c.error} />
-            <Text style={{ color: c.t1, fontSize: 22, fontWeight: '800', textAlign: 'center' }}>Sync Failed</Text>
+            <Text style={{ color: c.t1, fontSize: 22, fontWeight: '800', textAlign: 'center' }}>{t(lang, 'qrsync.syncFailedTitle')}</Text>
             <Text style={{ color: c.t2, fontSize: 14, textAlign: 'center', lineHeight: 20 }}>
-              {errorMsg ?? 'An unexpected error occurred. Please try again.'}
+              {errorMsg ?? t(lang, 'qrsync.syncFailedFallback')}
             </Text>
             <TouchableOpacity
               onPress={handleRetry}
               style={{ backgroundColor: c.accent, paddingHorizontal: 36, paddingVertical: 14, borderRadius: 14 }}
             >
-              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>Scan Again</Text>
+              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>{t(lang, 'qrsync.scanAgain')}</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={handleSyncLater}>
-              <Text style={{ color: c.t3, fontSize: 13 }}>Sync Later</Text>
+              <Text style={{ color: c.t3, fontSize: 13 }}>{t(lang, 'qrsync.syncLater')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -312,14 +314,14 @@ export default function QRScanScreen() {
             borderTopLeftRadius: 24, borderTopRightRadius: 24,
             padding: 28, paddingBottom: 28 + insets.bottom,
           }}>
-            <Text style={{ color: c.t1, fontSize: 18, fontWeight: '700', marginBottom: 6 }}>Enter PIN</Text>
+            <Text style={{ color: c.t1, fontSize: 18, fontWeight: '700', marginBottom: 6 }}>{t(lang, 'qrsync.enterPinTitle')}</Text>
             <Text style={{ color: c.t2, fontSize: 14, lineHeight: 20, marginBottom: 24 }}>
-              Enter the 6-digit PIN shown on your desktop to verify the connection.
+              {t(lang, 'qrsync.enterPinDesc')}
             </Text>
 
             <TextInput
               value={pinInput}
-              onChangeText={(t) => { setPinInput(t.replace(/[^0-9]/g, '').slice(0, 6)); setPinError(null) }}
+              onChangeText={(tx) => { setPinInput(tx.replace(/[^0-9]/g, '').slice(0, 6)); setPinError(null) }}
               placeholder="000000"
               placeholderTextColor={c.t3}
               keyboardType="number-pad"
@@ -355,12 +357,12 @@ export default function QRScanScreen() {
             >
               {pinLoading
                 ? <ActivityIndicator color="#fff" size="small" />
-                : <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>Verify PIN</Text>
+                : <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>{t(lang, 'qrsync.verifyPin')}</Text>
               }
             </TouchableOpacity>
 
             <TouchableOpacity onPress={handleSyncLater} style={{ marginTop: 14, alignItems: 'center' }}>
-              <Text style={{ color: c.t3, fontSize: 13 }}>Sync Later</Text>
+              <Text style={{ color: c.t3, fontSize: 13 }}>{t(lang, 'qrsync.syncLater')}</Text>
             </TouchableOpacity>
           </View>
         </View>

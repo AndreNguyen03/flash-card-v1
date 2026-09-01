@@ -2,8 +2,11 @@ import { Tabs } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useColors } from '@/lib/colors'
+import { useAppStore } from '@/store'
+import { t } from '@flashlearn/shared-utils'
 
 export default function TabsLayout() {
+  const lang = useAppStore((s:any)=>s.language) as 'vi'|'en'
   const c = useColors()
   const insets = useSafeAreaInsets()
   return (
@@ -26,21 +29,21 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Dashboard',
+          title: t(lang, 'nav.dashboard'),
           tabBarIcon: ({ color }) => <Ionicons name="home" size={20} color={color} />,
         }}
       />
       <Tabs.Screen
         name="topics"
         options={{
-          title: 'Topics',
+          title: t(lang, 'nav.topics'),
           tabBarIcon: ({ color }) => <Ionicons name="library" size={20} color={color} />,
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
-          title: 'Settings',
+          title: t(lang, 'nav.settings'),
           tabBarIcon: ({ color }) => <Ionicons name="settings-outline" size={20} color={color} />,
         }}
       />

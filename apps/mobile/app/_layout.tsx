@@ -1,33 +1,13 @@
 import '../global.css'
 import { useEffect } from 'react'
-import { Stack, useRouter, useSegments } from 'expo-router'
+import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { useIsDark } from '../src/lib/colors'
 import { supabase } from '../src/lib/supabase'
 import { useAppStore } from '../src/store'
 import { mapSupabaseUser } from '../src/features/auth/authApi'
-
-function AuthGuard() {
-  const user = useAppStore((s) => s.user)
-  const sessionLoading = useAppStore((s) => s.sessionLoading)
-  const segments = useSegments()
-  const router = useRouter()
-
-  useEffect(() => {
-    if (sessionLoading) return
-
-    const inAuthRoute = segments[0] === 'login'
-
-    if (!user && !inAuthRoute) {
-      router.replace('/login')
-    } else if (user && inAuthRoute) {
-      router.replace('/(tabs)')
-    }
-  }, [user, sessionLoading, segments])
-
-  return null
-}
+import { ErrorBoundary } from '../src/components/ErrorBoundary'
 
 export default function RootLayout() {
   const isDark = useIsDark()
@@ -35,23 +15,44 @@ export default function RootLayout() {
   const setSessionLoading = useAppStore((s) => s.setSessionLoading)
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setUser(data.session?.user ? mapSupabaseUser(data.session.user) : null)
-      setSessionLoading(false)
-    })
+    let cancelled = false
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    async function init() {
+      try {
+        const { data } = await supabase.auth.getSession()
+        if (cancelled) return
+        if (data.session?.user) {
+          setUser(mapSupabaseUser(data.session.user))
+        } else {
+          try {
+            const { data: anonData } = await supabase.auth.signInAnonymously()
+            if (!cancelled) setUser(anonData.session?.user ? mapSupabaseUser(anonData.session.user) : null)
+          } catch {
+            if (!cancelled) setUser(null)
+          }
+        }
+      } catch {
+        if (!cancelled) setUser(null)
+      } finally {
+        if (!cancelled) setSessionLoading(false)
+      }
+    }
+
+    init()
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ? mapSupabaseUser(session.user) : null)
     })
 
-    return () => subscription.unsubscribe()
+    return () => {
+      cancelled = true
+      subscription.unsubscribe()
+    }
   }, [])
 
   return (
+    <ErrorBoundary>
     <SafeAreaProvider>
-      <AuthGuard />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -83,5 +84,6 @@ export default function RootLayout() {
       </Stack>
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </SafeAreaProvider>
+    </ErrorBoundary>
   )
 }

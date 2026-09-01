@@ -16,14 +16,8 @@ import { useColors } from '@/lib/colors'
 import { useAppStore } from '@/store'
 import { topicsApi } from '@/api/topics'
 import { flashcardsApi } from '@/api/flashcards'
+import { t } from '@flashlearn/shared-utils'
 import type { Flashcard, ReviewRating, Topic, User } from '@flashlearn/shared-types'
-
-const RATINGS: { label: string; value: ReviewRating; bg: string; text: string }[] = [
-  { label: 'Again', value: 'again', bg: 'rgba(248,113,113,0.12)', text: '#F87171' },
-  { label: 'Hard',  value: 'hard',  bg: 'rgba(252,211,77,0.12)',  text: '#FCD34D' },
-  { label: 'Good',  value: 'good',  bg: 'rgba(52,211,153,0.12)',  text: '#34D399' },
-  { label: 'Easy',  value: 'easy',  bg: 'rgba(129,140,248,0.12)', text: '#818CF8' },
-]
 
 function shuffle<T>(arr: T[]): T[] {
   const result = [...arr]
@@ -35,9 +29,17 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 export default function MixedReview() {
+  const lang = useAppStore((s: any) => s.language) as 'vi'|'en'
   const user = useAppStore((s: { user: User | null }) => s.user)
   const c = useColors()
   const insets = useSafeAreaInsets()
+
+  const RATINGS: { label: string; value: ReviewRating; bg: string; text: string }[] = [
+    { label: t(lang, 'study.again'), value: 'again', bg: c.elevated, text: c.t2 },
+    { label: t(lang, 'study.hard'),  value: 'hard',  bg: c.elevated, text: c.t2 },
+    { label: t(lang, 'study.good'),  value: 'good',  bg: c.accent, text: '#fff' },
+    { label: t(lang, 'study.easy'),  value: 'easy',  bg: c.accent + '22', text: c.accent },
+  ]
 
   const [topics, setTopics]           = useState<Topic[]>([])
   const [cardCounts, setCardCounts]   = useState<Record<string, number>>({})
@@ -62,14 +64,14 @@ export default function MixedReview() {
       setLoadingTopics(true)
       const data = await topicsApi.getAll(user.id)
       setTopics(data)
-      const counts = await flashcardsApi.getCountsByTopics(data.map((t) => t.id))
+      const counts = await flashcardsApi.getCountsByTopics(data.map((tt) => tt.id))
       setCardCounts(counts)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load topics')
+      setError(err instanceof Error ? err.message : t(lang, 'common.failedLoad'))
     } finally {
       setLoadingTopics(false)
     }
-  }, [user])
+  }, [user, lang])
 
   useEffect(() => { loadTopics() }, [loadTopics])
 
@@ -83,7 +85,7 @@ export default function MixedReview() {
   }
 
   const toggleAll = () => {
-    const withCards = topics.filter((t) => (cardCounts[t.id] ?? 0) > 0).map((t) => t.id)
+    const withCards = topics.filter((tt) => (cardCounts[tt.id] ?? 0) > 0).map((tt) => tt.id)
     if (selected.size === withCards.length) setSelected(new Set())
     else setSelected(new Set(withCards))
   }
@@ -98,7 +100,7 @@ export default function MixedReview() {
       flipAnim.setValue(1)
       setPhase('study')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load cards')
+      setError(err instanceof Error ? err.message : t(lang, 'common.failedLoad'))
     } finally {
       setStartingStudy(false)
     }
@@ -135,7 +137,7 @@ export default function MixedReview() {
 
   // ── Selection phase ──────────────────────────────────────────────────────
   if (phase === 'select') {
-    const withCards = topics.filter((t) => (cardCounts[t.id] ?? 0) > 0)
+    const withCards = topics.filter((tt) => (cardCounts[tt.id] ?? 0) > 0)
     const allSelected = withCards.length > 0 && selected.size === withCards.length
     const totalSelected = [...selected].reduce((sum, id) => sum + (cardCounts[id] ?? 0), 0)
 
@@ -154,15 +156,15 @@ export default function MixedReview() {
               style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, backgroundColor: c.elevated, borderWidth: 1, borderColor: c.border }}
             >
               <Text style={{ color: c.accent, fontSize: 13, fontWeight: '600' }}>
-                {allSelected ? 'Deselect all' : 'Select all'}
+                {allSelected ? t(lang, 'common.deselectAll') : t(lang, 'common.selectAll')}
               </Text>
             </TouchableOpacity>
           )}
         </View>
 
         <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 4 }}>
-          <Text style={{ fontSize: 18, fontWeight: '700', color: c.t1, letterSpacing: -0.3 }}>Mixed Review</Text>
-          <Text style={{ fontSize: 12, color: c.t3, marginTop: 2 }}>Choose topics to include in your session.</Text>
+          <Text style={{ fontSize: 18, fontWeight: '700', color: c.t1, letterSpacing: -0.3 }}>{t(lang, 'study.mixedTitle')}</Text>
+          <Text style={{ fontSize: 12, color: c.t3, marginTop: 2 }}>{t(lang, 'study.mixedDesc')}</Text>
         </View>
 
         {error && (
@@ -202,7 +204,7 @@ export default function MixedReview() {
                       {isSelected && <Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>✓</Text>}
                     </View>
                     <Text style={{ flex: 1, fontSize: 15, fontWeight: '500', color: c.t1 }}>{topic.name}</Text>
-                    <Text style={{ fontSize: 13, color: c.t3 }}>{count} {count === 1 ? 'card' : 'cards'}</Text>
+                    <Text style={{ fontSize: 13, color: c.t3 }}>{t(lang, 'topics.cardCount', { count })}</Text>
                   </TouchableOpacity>
                 )
               })}
@@ -216,10 +218,10 @@ export default function MixedReview() {
               >
                 <Text style={s.startBtnText}>
                   {startingStudy
-                    ? 'Loading…'
+                    ? t(lang, 'study.building')
                     : selected.size === 0
-                      ? 'Select at least one topic'
-                      : `Start Review · ${totalSelected} ${totalSelected === 1 ? 'card' : 'cards'}`}
+                      ? t(lang, 'aiImport.selectAtLeastOne')
+                      : t(lang, 'study.startReview', { count: totalSelected })}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -233,19 +235,19 @@ export default function MixedReview() {
   if (done) {
     return (
       <View style={[s.center, { backgroundColor: c.bg, padding: 32 }]}>
-        <Text style={{ fontSize: 24, fontWeight: '700', color: c.t1, marginBottom: 6, letterSpacing: -0.3 }}>Session complete</Text>
-        <Text style={{ color: c.t2, marginBottom: 20, fontSize: 14 }}>{cards.length} {cards.length === 1 ? 'card' : 'cards'} reviewed</Text>
+        <Text style={{ fontSize: 24, fontWeight: '700', color: c.t1, marginBottom: 6, letterSpacing: -0.3 }}>{t(lang, 'study.allCaughtUp')}</Text>
+        <Text style={{ color: c.t2, marginBottom: 20, fontSize: 14 }}>{t(lang, 'study.cardsReviewed', { count: cards.length })}</Text>
         <View style={{ flexDirection: 'row', gap: 28, marginBottom: 32 }}>
-          <View style={{ alignItems: 'center' }}><Text style={{ fontSize: 22, fontWeight: '700', color: '#34D399' }}>{ratingCounts.good + ratingCounts.easy}</Text><Text style={{ fontSize: 11, color: c.t3, marginTop: 3 }}>Good + Easy</Text></View>
-          <View style={{ alignItems: 'center' }}><Text style={{ fontSize: 22, fontWeight: '700', color: '#FCD34D' }}>{ratingCounts.hard}</Text><Text style={{ fontSize: 11, color: c.t3, marginTop: 3 }}>Hard</Text></View>
-          <View style={{ alignItems: 'center' }}><Text style={{ fontSize: 22, fontWeight: '700', color: '#F87171' }}>{ratingCounts.again}</Text><Text style={{ fontSize: 11, color: c.t3, marginTop: 3 }}>Again</Text></View>
+          <View style={{ alignItems: 'center' }}><Text style={{ fontSize: 22, fontWeight: '700', color: '#34D399' }}>{ratingCounts.good + ratingCounts.easy}</Text><Text style={{ fontSize: 11, color: c.t3, marginTop: 3 }}>{t(lang, 'common.goodLabel')} + Easy</Text></View>
+          <View style={{ alignItems: 'center' }}><Text style={{ fontSize: 22, fontWeight: '700', color: '#FCD34D' }}>{ratingCounts.hard}</Text><Text style={{ fontSize: 11, color: c.t3, marginTop: 3 }}>{t(lang, 'study.hard')}</Text></View>
+          <View style={{ alignItems: 'center' }}><Text style={{ fontSize: 22, fontWeight: '700', color: '#F87171' }}>{ratingCounts.again}</Text><Text style={{ fontSize: 11, color: c.t3, marginTop: 3 }}>{t(lang, 'study.again')}</Text></View>
         </View>
         <View style={{ flexDirection: 'row', gap: 12 }}>
           <TouchableOpacity onPress={() => { setPhase('select'); setRatingCounts({ again: 0, hard: 0, good: 0, easy: 0 }) }} style={{ backgroundColor: c.accent, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 12 }}>
-            <Text style={{ color: '#fff', fontWeight: '600' }}>New Session</Text>
+            <Text style={{ color: '#fff', fontWeight: '600' }}>{t(lang, 'study.newSession')}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => router.back()} style={{ backgroundColor: c.elevated, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: c.border }}>
-            <Text style={{ color: c.t1, fontWeight: '600' }}>Done</Text>
+            <Text style={{ color: c.t1, fontWeight: '600' }}>{t(lang, 'common.done')}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -271,8 +273,8 @@ export default function MixedReview() {
         </View>
       </View>
       <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 4 }}>
-        <Text style={{ fontSize: 18, fontWeight: '700', color: c.t1, letterSpacing: -0.3 }}>Mixed Review</Text>
-        <Text style={{ fontSize: 12, color: c.t3, marginTop: 2 }}>{cards.length} {cards.length === 1 ? 'card' : 'cards'} · shuffled</Text>
+        <Text style={{ fontSize: 18, fontWeight: '700', color: c.t1, letterSpacing: -0.3 }}>{t(lang, 'study.mixedTitle')}</Text>
+        <Text style={{ fontSize: 12, color: c.t3, marginTop: 2 }}>{t(lang, 'topics.cardCount', { count: cards.length })} · shuffled</Text>
       </View>
       <View style={[s.track, { backgroundColor: c.border, marginTop: 8 }]}>
         <View style={[s.fill, { width: `${progress}%` as unknown as number, backgroundColor: c.accent }]} />
@@ -282,27 +284,27 @@ export default function MixedReview() {
           <Animated.View style={[s.card, { backgroundColor: showingBack ? c.elevated : c.surface, borderColor: c.border, transform: [{ scaleX: flipAnim }] }]}>
             {showingBack ? (
               <>
-                <Text style={[s.answerLabel, { color: c.accent }]}>ANSWER</Text>
+                <Text style={[s.answerLabel, { color: c.accent }]}>{t(lang, 'common.answer').toUpperCase()}</Text>
                 <Text style={[s.mainText, { color: c.t2 }]}>{card.answer}</Text>
-                <Text style={[s.hint, { color: c.t3 }]}>tap to flip ↻</Text>
+                <Text style={[s.hint, { color: c.t3 }]}>{t(lang, 'study.tapToFlip')}</Text>
               </>
             ) : (
               <>
                 <Text style={[s.mainText, { color: c.t1 }]}>{card.question}</Text>
-                <Text style={[s.hint, { color: c.t3 }]}>{revealed ? 'tap to flip ↻' : 'tap to reveal'}</Text>
+                <Text style={[s.hint, { color: c.t3 }]}>{revealed ? t(lang, 'study.tapToFlip') : t(lang, 'study.tapToReveal')}</Text>
               </>
             )}
           </Animated.View>
         </TouchableOpacity>
         {cards.length > 1 && (
           <TouchableOpacity onPress={handleSkip} style={{ alignSelf: 'center', paddingHorizontal: 22, paddingVertical: 10, borderRadius: 20, borderWidth: 1, borderColor: c.border, backgroundColor: c.elevated, marginBottom: 8 }}>
-            <Text style={{ fontSize: 13, fontWeight: '500', color: c.t2 }}>Skip this card →</Text>
+            <Text style={{ fontSize: 13, fontWeight: '500', color: c.t2 }}>{t(lang, 'study.skip')}</Text>
           </TouchableOpacity>
         )}
         {revealed && (
           <View style={[s.ratings, { paddingBottom: 6 + insets.bottom }]}>
             {RATINGS.map(({ label, value, bg, text }) => (
-              <TouchableOpacity key={value} onPress={() => handleRate(value)} style={[s.ratingBtn, { backgroundColor: bg }]}>
+              <TouchableOpacity key={value} onPress={() => handleRate(value)} style={[s.ratingBtn, { backgroundColor: bg, borderWidth: 1, borderColor: value === 'good' ? c.accent : value === 'easy' ? c.accent + '30' : c.border }]}>
                 <Text style={[s.ratingLabel, { color: text }]}>{label}</Text>
               </TouchableOpacity>
             ))}

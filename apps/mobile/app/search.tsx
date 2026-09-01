@@ -7,9 +7,11 @@ import { useAppStore } from '@/store'
 import { flashcardsApi } from '@/api/flashcards'
 import { topicsApi } from '@/api/topics'
 import { useColors } from '@/lib/colors'
+import { t } from '@flashlearn/shared-utils'
 import type { Flashcard } from '@flashlearn/shared-types'
 
 export default function GlobalSearch() {
+  const lang = useAppStore((s: any) => s.language) as 'vi'|'en'
   const user = useAppStore((s) => s.user)
   const c = useColors()
   const insets = useSafeAreaInsets()
@@ -23,7 +25,7 @@ export default function GlobalSearch() {
     if (!user) return
     const topics = await topicsApi.getAll(user.id)
     const m: Record<string, string> = {}
-    topics.forEach((t) => { m[t.id] = t.name })
+    topics.forEach((tt) => { m[tt.id] = tt.name })
     setTopicMap(m)
   }, [user])
   useEffect(() => { loadTopics() }, [loadTopics])
@@ -49,7 +51,7 @@ export default function GlobalSearch() {
         <TouchableOpacity onPress={() => router.back()} style={{ width:40, height:40, borderRadius:12, backgroundColor:c.surface, borderWidth:1, borderColor:c.border, alignItems:'center', justifyContent:'center' }}>
           <Ionicons name="chevron-back" size={20} color={c.t1} />
         </TouchableOpacity>
-        <Text style={{ fontSize:17, fontWeight:'700', color:c.t1 }}>Search all cards</Text>
+        <Text style={{ fontSize:17, fontWeight:'700', color:c.t1 }}>{t(lang, 'search.title')}</Text>
       </View>
       <View style={{ padding:16 }}>
         <View style={{ flexDirection:'row', alignItems:'center', gap:8, backgroundColor:c.surface, borderWidth:1, borderColor:c.border, borderRadius:10, paddingHorizontal:12, paddingVertical:10 }}>
@@ -58,7 +60,7 @@ export default function GlobalSearch() {
             autoFocus
             value={query}
             onChangeText={setQuery}
-            placeholder="Search question or answer…"
+            placeholder={t(lang, 'search.placeholder')}
             placeholderTextColor={c.t3}
             style={{ flex:1, color:c.t1, fontSize:14, padding:0 }}
           />
@@ -71,8 +73,8 @@ export default function GlobalSearch() {
       {!loading && hasSearched && results.length === 0 && query.trim().length >=2 && (
         <View style={{ flex:1, justifyContent:'center', alignItems:'center', padding:32 }}>
           <Ionicons name="search-outline" size={28} color={c.t3} style={{ marginBottom:10 }} />
-          <Text style={{ color:c.t1, fontWeight:'600' }}>No cards found</Text>
-          <Text style={{ color:c.t3, fontSize:12, marginTop:4 }}>No card matches “{query}”</Text>
+          <Text style={{ color:c.t1, fontWeight:'600' }}>{t(lang, 'search.noResults')}</Text>
+          <Text style={{ color:c.t3, fontSize:12, marginTop:4 }}>{t(lang, 'search.noMatch', { query })}</Text>
         </View>
       )}
       {results.length > 0 && (
@@ -87,9 +89,9 @@ export default function GlobalSearch() {
             >
               <View style={{ flexDirection:'row', alignItems:'center', gap:6, marginBottom:6 }}>
                 <View style={{ backgroundColor:c.accent+'14', paddingHorizontal:8, paddingVertical:3, borderRadius:20 }}>
-                  <Text style={{ fontSize:11, fontWeight:'700', color:c.accent }}>{topicMap[item.topicId] ?? 'Topic'}</Text>
+                  <Text style={{ fontSize:11, fontWeight:'700', color:c.accent }}>{topicMap[item.topicId] ?? t(lang, 'search.topicFallback')}</Text>
                 </View>
-                <Text style={{ fontSize:11, color:c.t3 }}>→ open</Text>
+                <Text style={{ fontSize:11, color:c.t3 }}>{t(lang, 'search.open')}</Text>
               </View>
               <Text style={{ fontSize:14, fontWeight:'600', color:c.t1 }}>{item.question}</Text>
               <Text style={{ fontSize:13, color:c.t2, marginTop:4 }}>{item.answer}</Text>
@@ -98,7 +100,7 @@ export default function GlobalSearch() {
         />
       )}
       {!hasSearched && !loading && (
-        <Text style={{ color:c.t3, fontSize:12, textAlign:'center', marginTop:20 }}>Type at least 2 characters to search.</Text>
+        <Text style={{ color:c.t3, fontSize:12, textAlign:'center', marginTop:20 }}>{t(lang, 'search.hint')}</Text>
       )}
     </SafeAreaView>
   )
