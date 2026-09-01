@@ -15,6 +15,8 @@
     "core:window:allow-set-focus",
     "core:window:allow-show",
     "core:window:allow-set-position",
-    "core:event:allow-listen"
+    "core:event:allow-listen",
+    "notification:default",
+    "core:tray:default"
   ]
 }
