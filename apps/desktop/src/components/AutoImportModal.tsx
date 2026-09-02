@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { X, Upload, FileText, Sparkles, Loader2, Trash2, Key } from 'lucide-react'
+import { X, Upload, FileText, Sparkles, Loader2, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { chunkNormalizedText, t, normalizeText, getSystemPrompt, buildPrompt } from '@flashlearn/shared-utils'
+import { chunkNormalizedText, t, normalizeText } from '@flashlearn/shared-utils'
+import { supabase } from '../lib/supabase'
 import { flashcardsApi } from '../api/flashcards'
 import { topicsApi } from '../api/topics'
 import { extractRawText, isSupportedFile, getSupportedExtensions } from '../utils/fileExtractor'
@@ -21,9 +22,6 @@ interface Props {
   onImported: (topicId: string) => void
 }
 
-const AI_MODEL = 'openrouter/free'
-const AI_URL   = 'https://openrouter.ai/api/v1/chat/completions'
-
 function nameFromFile(f: string) {
   return f.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).slice(0, 80)
 }
@@ -31,47 +29,10 @@ function nameFromText(t: string) {
   return (t.split(/\r?\n/).find(l => l.trim())?.trim() ?? '').slice(0, 80)
 }
 
-async function aiGenerate(chunk: string, apiKey: string, lang: 'vi' | 'en'): Promise<{ question: string; answer: string }[]> {
-  const res = await fetch(AI_URL, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': 'https://flashlearn.app',
-      'X-Title': 'FlashLearn',
-    },
-    body: JSON.stringify({
-      model: AI_MODEL,
-      messages: [
-        { role: 'system', content: getSystemPrompt(lang) },
-        { role: 'user',   content: buildPrompt(chunk, 5, lang) },
-      ],
-      temperature: 0.3,
-      max_tokens: 2048,
-    }),
-  })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}))
-    const msg = (err as any)?.error?.message ?? `HTTP ${res.status}`
-    if (res.status === 401) throw new Error('API_KEY_INVALID')
-    if (res.status === 429) throw new Error('RATE_LIMITED')
-    throw new Error(msg)
-  }
-  const data = await res.json()
-  const content: string = data.choices?.[0]?.message?.content ?? ''
-  const match = content.match(/\{[\s\S]*\}/)
-  if (!match) return []
-  try {
-    const parsed = JSON.parse(match[0])
-    return Array.isArray(parsed.cards) ? parsed.cards : []
-  } catch { return [] }
-}
-
 export default function AutoImportModal({ topicId, userId, onClose, onImported }: Props) {
   const navigate  = useNavigate()
   const isNewTopic = !topicId
-  const lang       = useAppStore((s) => s.language) as 'vi' | 'en'
-  const groqApiKey = (import.meta.env.VITE_OPENROUTER_API_KEY as string) ?? ''
+  const lang = useAppStore((s) => s.language) as 'vi' | 'en'
 
   const [tab, setTab]           = useState<Tab>('file')
   const [status, setStatus]     = useState<Status>('idle')
@@ -91,11 +52,6 @@ export default function AutoImportModal({ topicId, userId, onClose, onImported }
   const bdr     = 'rgb(var(--fl-border) / 0.10)'
 
   const generate = useCallback(async (text: string, suggestedName?: string) => {
-    if (!groqApiKey.trim()) {
-      setStatus('error')
-      setStatusMsg('NO_API_KEY')
-      return
-    }
     const cleaned = normalizeText(text, lang)
     if (!cleaned.trim()) return
     cancelledRef.current = false
@@ -103,29 +59,32 @@ export default function AutoImportModal({ topicId, userId, onClose, onImported }
     setStatusMsg(t(lang, 'aiImport.generating'))
     if (isNewTopic && suggestedName) setTopicName(normalizeText(suggestedName, lang).slice(0, 80))
 
-    const chunks = chunkNormalizedText(cleaned, lang).slice(0, 6)
-    const all: AiCard[] = []
+    const chunks = chunkNormalizedText(cleaned, lang)
+    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 60_000))
     try {
-      for (let i = 0; i < chunks.length; i++) {
-        if (cancelledRef.current) return
-        setStatusMsg(`${t(lang, 'aiImport.generating')} (${i + 1}/${chunks.length})`)
-        const cards = await aiGenerate(chunks[i], groqApiKey, lang)
-        cards.forEach((c, j) => all.push({ id: `${i}-${j}`, question: normalizeText(c.question, lang), answer: normalizeText(c.answer, lang) }))
+      const result = await Promise.race([
+        supabase.functions.invoke('generate-cards', { body: { chunks, language: lang } }),
+        timeout,
+      ])
+      if (cancelledRef.current) return
+      const data = result.data as { cards?: { question: string; answer: string }[] } | null
+      const err = result.error as any
+      if (err || (data as any)?.error) {
+        throw new Error((data as any)?.error ?? err?.message ?? t(lang, 'aiImport.generationFailed'))
       }
+      const all: AiCard[] = ((data?.cards ?? []) as { question: string; answer: string }[]).map(
+        (c, i) => ({ id: String(i), question: normalizeText(c.question, lang), answer: normalizeText(c.answer, lang) }),
+      )
+      if (!all.length) { setStatus('error'); setStatusMsg(t(lang, 'aiImport.noCardsDesc')); return }
+      setAiCards(all)
+      setStatus('ready')
     } catch (err) {
       if (cancelledRef.current) return
-      const msg = err instanceof Error ? err.message : ''
       setStatus('error')
-      if (msg === 'API_KEY_INVALID') setStatusMsg(lang === 'vi' ? 'API key không hợp lệ — kiểm tra lại trong Cài đặt' : 'Invalid API key — check Settings')
-      else if (msg === 'RATE_LIMITED') setStatusMsg(lang === 'vi' ? 'Quá giới hạn, thử lại sau 1 phút' : 'Rate limited, try again in 1 minute')
-      else setStatusMsg(msg || t(lang, 'aiImport.generationFailed'))
-      return
+      const msg = err instanceof Error ? err.message : ''
+      setStatusMsg(msg === 'TIMEOUT' ? t(lang, 'aiImport.errorTimeout') : (msg || t(lang, 'aiImport.generationFailed')))
     }
-
-    if (!all.length) { setStatus('error'); setStatusMsg(t(lang, 'aiImport.noCardsDesc')); return }
-    setAiCards(all)
-    setStatus('ready')
-  }, [groqApiKey, lang, isNewTopic])
+  }, [lang, isNewTopic])
 
   const handleFile = useCallback(async (file: File) => {
     if (!isSupportedFile(file)) { toast.error(t(lang, 'aiImport.unsupported', { ext: getSupportedExtensions() })); return }
@@ -189,23 +148,6 @@ export default function AutoImportModal({ topicId, userId, onClose, onImported }
           </button>
         </div>
 
-        {/* No API key warning */}
-        {!groqApiKey.trim() && (
-          <div className="mx-7 mb-4 px-4 py-3 rounded-xl border flex items-start gap-3"
-            style={{ background: 'rgb(var(--fl-accent) / 0.07)', borderColor: 'rgb(var(--fl-accent) / 0.20)' }}>
-            <Key className="w-4 h-4 mt-0.5 shrink-0" style={{ color: accent }} />
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-medium" style={{ color: accent }}>
-                {lang === 'vi' ? 'Chưa có OpenRouter API key' : 'OpenRouter API key required'}
-              </p>
-              <p className="text-xs mt-0.5" style={{ color: t2 }}>
-                {lang === 'vi'
-                  ? 'Thêm VITE_OPENROUTER_API_KEY vào file .env rồi restart app'
-                  : 'Add VITE_OPENROUTER_API_KEY to your .env file and restart'}
-              </p>
-            </div>
-          </div>
-        )}
 
         {/* Tabs */}
         {(status === 'idle' || status === 'error') && (
