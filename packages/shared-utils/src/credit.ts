@@ -7,6 +7,8 @@ export { CREDIT_PACKS, FREE_CREDIT_GRANT }
 // 1 credit = 1 card
 export const CREDIT_PER_CARD = 1
 
+export const DAILY_AI_LIMIT = 100
+
 export class InsufficientCreditError extends Error {
   constructor(
     public readonly balance: number,
@@ -47,6 +49,32 @@ export function getPackById(packId: string): CreditPack | undefined {
   return CREDIT_PACKS.find((p) => p.id === packId)
 }
 
+// Daily AI limit helpers
+export function getDailyResetAt(now = new Date()): string {
+  // Next 00:00 Asia/Ho_Chi_Minh (UTC+7) -> convert to UTC ISO
+  // Compute VN date
+  const vnOffsetMs = 7 * 60 * 60 * 1000
+  const vnNow = new Date(now.getTime() + vnOffsetMs)
+  const vnNextMidnight = new Date(vnNow)
+  vnNextMidnight.setUTCHours(0, 0, 0, 0)
+  vnNextMidnight.setUTCDate(vnNow.getUTCDate() + 1)
+  // Convert back to UTC
+  return new Date(vnNextMidnight.getTime() - vnOffsetMs).toISOString()
+}
+
+export function getDailyStartISO(now = new Date()): string {
+  const resetAt = new Date(getDailyResetAt(now))
+  return new Date(resetAt.getTime() - 24 * 60 * 60 * 1000).toISOString()
+}
+
+export function isDailyLimitExceeded(used: number, limit = DAILY_AI_LIMIT): boolean {
+  return used >= limit
+}
+
+export function getDailyRemaining(used: number, limit = DAILY_AI_LIMIT): number {
+  return Math.max(0, limit - used)
+}
+
 // Supabase-backed service — thin wrapper over RPCs, injectable for testability
 export interface CreditServiceDeps {
   supabase: SupabaseClient
@@ -63,6 +91,19 @@ export class CreditService {
       .single()
     if (error) throw error
     return data.balance as number
+  }
+
+  async getDailyUsage(userId: string): Promise<{ used: number; remaining: number }> {
+    const startISO = getDailyStartISO()
+    const { data, error } = await this.deps.supabase
+      .from('credit_ledger')
+      .select('delta')
+      .eq('user_id', userId)
+      .eq('reason', 'ai_generate')
+      .gte('created_at', startISO)
+    if (error) throw error
+    const used = (data ?? []).reduce((sum: number, r: any) => sum + Math.abs(r.delta), 0)
+    return { used, remaining: getDailyRemaining(used) }
   }
 
   /**

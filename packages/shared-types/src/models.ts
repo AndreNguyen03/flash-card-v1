@@ -89,6 +89,16 @@ export const CREDIT_PACKS: CreditPack[] = [
 
 export const FREE_CREDIT_GRANT = 50
 
+// Daily AI limit: max AI-generated cards per user per calendar day (VN time)
+export const DAILY_AI_LIMIT = 100
+
+export interface DailyAiUsage {
+  used: number
+  limit: number
+  remaining: number
+  resetAt: string // ISO timestamp of next reset (00:00 VN)
+}
+
 // -- QR Sync --------------------------------------------------
 
 export type QRSyncStatus = 'pending' | 'scanned' | 'pin_verified' | 'syncing' | 'complete' | 'error'
