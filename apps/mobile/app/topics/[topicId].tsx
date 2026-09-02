@@ -3,8 +3,6 @@ import { View, Text, TouchableOpacity, TextInput, Alert, ActivityIndicator, Moda
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { router, useLocalSearchParams } from 'expo-router'
-import * as DocumentPicker from 'expo-document-picker'
-import * as FileSystem from 'expo-file-system'
 import { useAppStore } from '@/store'
 import { topicsApi } from '@/api/topics'
 import { flashcardsApi } from '@/api/flashcards'
@@ -12,14 +10,8 @@ import { useRealtimeSync } from '@/hooks/useRealtimeSync'
 import { useColors } from '@/lib/colors'
 import { useToast } from '@/hooks/useToast'
 import { Toast } from '@/components/Toast'
-import { t, parseImportText, chunkNormalizedText, normalizeText } from '@flashlearn/shared-utils'
-import { supabase } from '@/lib/supabase'
+import { t, parseImportText, normalizeText } from '@flashlearn/shared-utils'
 import type { Flashcard, User } from '@flashlearn/shared-types'
-
-const MOBILE_SUPPORTED_TEXT_EXTS = ['txt', 'md', 'csv', 'json']
-
-interface AiCard { id: string; question: string; answer: string }
-type AiStatus = 'idle' | 'picking' | 'generating' | 'ready' | 'importing' | 'error'
 
 function masteryInfo(card: Flashcard, lang: 'vi'|'en') {
   const total = card.correctCount + card.wrongCount
@@ -88,14 +80,7 @@ export default function TopicDetail() {
   const [showImport, setShowImport] = useState(false)
   const [importText, setImportText] = useState('')
   const [undoCard, setUndoCard] = useState<Flashcard | null>(null)
-  const [showAiImport, setShowAiImport] = useState(false)
-  const [aiTab, setAiTab] = useState<'file' | 'text'>('file')
-  const [aiStatus, setAiStatus] = useState<AiStatus>('idle')
-  const [aiStatusMsg, setAiStatusMsg] = useState('')
-  const [aiRawText, setAiRawText] = useState('')
-  const [aiCards, setAiCards] = useState<AiCard[]>([])
   const [refreshing, setRefreshing] = useState(false)
-  const cancelledRef = useRef(false)
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const firstLoad = useRef(true)
 
@@ -176,101 +161,6 @@ export default function TopicDetail() {
     } catch (err) { showToast(t(lang, 'common.failedImport'), 'error') }
     finally { setSubmitting(false) }
   }
-
-  const generateAiCards = useCallback(async (text: string) => {
-    const cleaned = normalizeText(text, lang)
-    if (!cleaned.trim()) return
-    cancelledRef.current = false
-    setAiStatus('generating')
-    setAiStatusMsg(t(lang, 'aiImport.generating'))
-    const chunks = chunkNormalizedText(cleaned, lang)
-    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 60_000))
-    let data: any = null
-    let invokeError: any = null
-    try {
-      const result: any = await Promise.race([
-        supabase.functions.invoke('generate-cards', { body: { chunks, language: lang } }),
-        timeout,
-      ])
-      if (cancelledRef.current) return
-      data = result.data
-      invokeError = result.error
-    } catch (err) {
-      if (cancelledRef.current) return
-      const isTimeout = err instanceof Error && err.message === 'TIMEOUT'
-      setAiStatus('error')
-      setAiStatusMsg(isTimeout ? t(lang, 'aiImport.errorTimeout') : (err instanceof Error ? err.message : t(lang, 'aiImport.generationFailed')))
-      return
-    }
-    if (cancelledRef.current) return
-    const rawMsg2 = (data as any)?.error ?? (data as any)?.message ?? (invokeError as any)?.message ?? t(lang, 'aiImport.generationFailed')
-    if (invokeError || (data as any)?.error) {
-      const statusCode2 = (invokeError as any)?.context?.status ?? (data as any)?.status
-      const isRateLimited2 = rawMsg2.includes('RATE_LIMITED') || statusCode2 === 429 || (data as any)?.error === 'RATE_LIMITED'
-      const isInsufficient2 =
-        rawMsg2.includes('INSUFFICIENT_CREDIT') ||
-        statusCode2 === 402 ||
-        (data as any)?.error === 'INSUFFICIENT_CREDIT'
-      setAiStatus('error')
-      if (isRateLimited2) {
-        setAiStatusMsg((data as any)?.message ?? t(lang, 'aiImport.errorRateLimit'))
-      } else if (isInsufficient2) {
-        const bal = (data as any)?.balance ?? ''
-        const req = (data as any)?.required ?? ''
-        setAiStatusMsg(t(lang, 'aiImport.errorInsufficient', { balance: String(bal), required: String(req) }))
-      } else {
-        setAiStatusMsg(rawMsg2)
-      }
-      return
-    }
-    const cards: AiCard[] = ((data?.cards ?? []) as { question: string; answer: string }[]).map(
-      (card, i) => ({ id: String(i), question: normalizeText(card.question, lang), answer: normalizeText(card.answer, lang) })
-    )
-    if (cards.length === 0) {
-      setAiStatus('error'); setAiStatusMsg(t(lang, 'aiImport.noCards'))
-      return
-    }
-    setAiCards(cards); setAiStatus('ready')
-  }, [lang])
-
-  const handleAiFilePick = useCallback(async () => {
-    setAiStatus('picking'); setAiStatusMsg(t(lang, 'aiImport.pickingFile'))
-    try {
-      const result = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true })
-      if (result.canceled) { setAiStatus('idle'); return }
-      const { uri, name } = result.assets[0]
-      const ext = name?.split('.').pop()?.toLowerCase() ?? ''
-      if (!MOBILE_SUPPORTED_TEXT_EXTS.includes(ext)) {
-        setAiStatus('error')
-        setAiStatusMsg(t(lang, 'aiImport.unsupported', { ext: MOBILE_SUPPORTED_TEXT_EXTS.map(e => `.${e}`).join(', ') }))
-        return
-      }
-      setAiStatus('generating'); setAiStatusMsg(t(lang, 'aiImport.readingFile', { file: name }))
-      const text = await FileSystem.readAsStringAsync(uri, { encoding: 'utf8' as const })
-      const cleaned = normalizeText(text, lang)
-      if (!cleaned.trim()) { setAiStatus('error'); setAiStatusMsg(t(lang, 'aiImport.noCardsDesc')); return }
-      await generateAiCards(cleaned)
-    } catch (err) {
-      setAiStatus('error'); setAiStatusMsg(err instanceof Error ? err.message : t(lang, 'aiImport.failedRead'))
-    }
-  }, [generateAiCards, lang])
-
-  const handleAiImport = async () => {
-    if (!user || !topicId || aiCards.length === 0 || aiStatus === 'importing') return
-    setAiStatus('importing')
-    try {
-      const normalized = aiCards.map(cc => ({ question: normalizeText(cc.question, lang), answer: normalizeText(cc.answer, lang) }))
-      await flashcardsApi.bulkCreate(user.id, topicId, normalized)
-      showToast(t(lang, 'common.importedCount', { count: normalized.length }))
-      setShowAiImport(false); setAiCards([]); setAiStatus('idle'); setAiRawText('')
-      await load()
-    } catch (err) {
-      setAiStatus('ready'); showToast(t(lang, 'aiImport.importFailed'), 'error')
-    }
-  }
-
-  const resetAiImport = () => { cancelledRef.current = true; setAiStatus('idle'); setAiCards([]); setAiStatusMsg(''); setAiRawText('') }
-  const handleAiCancel = () => { cancelledRef.current = true; setAiStatus('idle'); setAiStatusMsg('') }
 
   if (!user) return null
 
@@ -549,18 +439,6 @@ export default function TopicDetail() {
         </TouchableOpacity>
 
         <TouchableOpacity
-          onPress={() => { resetAiImport(); setShowAiImport(true) }}
-          activeOpacity={0.85}
-          style={{
-            width: 48, height: 48, borderRadius: 12,
-            backgroundColor: c.accent + '18', borderWidth:1, borderColor: c.accent + '30',
-            alignItems:'center', justifyContent:'center',
-          }}
-        >
-          <Ionicons name="sparkles" size={18} color={c.accent} />
-        </TouchableOpacity>
-
-        <TouchableOpacity
           onPress={() => { setFormQ(''); setFormA(''); setShowCreate(true) }}
           activeOpacity={0.85}
           style={{
@@ -573,156 +451,6 @@ export default function TopicDetail() {
           <Ionicons name="add" size={22} color={flashcards.length === 0 ? '#fff' : c.accent} />
         </TouchableOpacity>
       </View>
-      {/* AI Import modal */}
-      <Modal visible={showAiImport} transparent animationType="fade" onRequestClose={() => { if (aiStatus !== 'generating' && aiStatus !== 'importing') { setShowAiImport(false); resetAiImport() } }}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
-          <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 20, width: '100%', maxHeight: '88%', overflow: 'hidden' }}>
-            {/* Header */}
-            <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between', padding: 20, paddingBottom: 12 }}>
-              <View style={{ flexDirection:'row', alignItems:'center', gap:8 }}>
-                <Ionicons name="sparkles" size={16} color={c.accent} />
-                <Text style={{ fontSize:16, fontWeight:'700', color:c.t1 }}>{t(lang, 'aiImport.title')}</Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => { setShowAiImport(false); resetAiImport() }}
-                disabled={aiStatus === 'generating' || aiStatus === 'importing'}
-                hitSlop={{ top:10, bottom:10, left:10, right:10 }}
-              >
-                <Ionicons name="close" size={20} color={c.t2} />
-              </TouchableOpacity>
-            </View>
-
-            {/* Tabs — only show when idle or error */}
-            {(aiStatus === 'idle' || aiStatus === 'error') && (
-              <View style={{ flexDirection:'row', marginHorizontal:20, marginBottom:12, backgroundColor: c.elevated, borderRadius:12, padding:4, gap:4 }}>
-                {(['file', 'text'] as const).map((tt) => (
-                  <TouchableOpacity
-                    key={tt}
-                    onPress={() => { setAiTab(tt); setAiStatus('idle'); setAiStatusMsg('') }}
-                    style={{ flex:1, flexDirection:'row', alignItems:'center', justifyContent:'center', gap:6, paddingVertical:8, borderRadius:10, backgroundColor: aiTab === tt ? c.surface : 'transparent' }}
-                  >
-                    <Ionicons name={tt === 'file' ? 'document-outline' : 'text'} size={14} color={aiTab === tt ? c.t1 : c.t3} />
-                    <Text style={{ fontSize:13, fontWeight:'600', color: aiTab === tt ? c.t1 : c.t3 }}>{tt === 'file' ? t(lang, 'aiImport.file') : t(lang, 'aiImport.text')}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-
-            <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ padding: 20, paddingTop: 0 }}>
-              {/* File tab */}
-              {(aiStatus === 'idle' || aiStatus === 'error') && aiTab === 'file' && (
-                <View style={{ gap:12 }}>
-                  <Text style={{ fontSize:12, color:c.t2 }}>{t(lang, 'aiImport.supportMobile')}</Text>
-                  <TouchableOpacity
-                    onPress={handleAiFilePick}
-                    style={{ borderWidth:2, borderColor: c.accent+'40', borderStyle:'dashed', borderRadius:14, padding:28, alignItems:'center', gap:10, backgroundColor: c.elevated }}
-                  >
-                    <Ionicons name="cloud-upload-outline" size={32} color={c.accent} />
-                    <Text style={{ fontSize:14, fontWeight:'600', color:c.t1 }}>{t(lang, 'aiImport.tapToPick')}</Text>
-                    <Text style={{ fontSize:11, color:c.t3 }}>.txt · .md · .csv · .json</Text>
-                  </TouchableOpacity>
-                  {aiStatus === 'error' && (
-                    <View style={{ backgroundColor: c.errorMuted, borderRadius:10, padding:12, gap:8 }}>
-                      <Text style={{ color:c.error, fontSize:12 }}>{aiStatusMsg}</Text>
-                      {aiStatusMsg.includes('credit') || aiStatusMsg.includes('Credit') || aiStatusMsg.includes('Hết credit') ? (
-                        <TouchableOpacity onPress={() => { setShowAiImport(false); resetAiImport(); router.push('/pricing' as never) }} style={{ backgroundColor: c.accent, paddingVertical:8, borderRadius:8, alignItems:'center' }}>
-                          <Text style={{ color:'#fff', fontWeight:'700', fontSize:12 }}>{t(lang, 'aiImport.goPricing')}</Text>
-                        </TouchableOpacity>
-                      ) : null}
-                    </View>
-                  )}
-                </View>
-              )}
-
-              {/* Text tab */}
-              {(aiStatus === 'idle' || aiStatus === 'error') && aiTab === 'text' && (
-                <View style={{ gap:12 }}>
-                  <Text style={{ fontSize:12, color:c.t2 }}>{t(lang, 'aiImport.textDesc')}</Text>
-                  <TextInput
-                    value={aiRawText}
-                    onChangeText={setAiRawText}
-                    placeholder={t(lang, 'aiImport.pastePlaceholder')}
-                    placeholderTextColor={c.t3}
-                    multiline
-                    style={{ backgroundColor: c.elevated, borderColor: c.border, borderWidth:1, borderRadius:10, padding:12, color:c.t1, fontSize:13, minHeight:120, textAlignVertical:'top' }}
-                    autoFocus
-                  />
-                  {aiStatus === 'error' && (
-                    <View style={{ backgroundColor: c.errorMuted, borderRadius:10, padding:12, gap:8 }}>
-                      <Text style={{ color:c.error, fontSize:12 }}>{aiStatusMsg}</Text>
-                      {aiStatusMsg.includes('credit') || aiStatusMsg.includes('Credit') || aiStatusMsg.includes('Hết credit') ? (
-                        <TouchableOpacity onPress={() => { setShowAiImport(false); resetAiImport(); router.push('/pricing' as never) }} style={{ backgroundColor: c.accent, paddingVertical:8, borderRadius:8, alignItems:'center' }}>
-                          <Text style={{ color:'#fff', fontWeight:'700', fontSize:12 }}>{t(lang, 'aiImport.goPricing')}</Text>
-                        </TouchableOpacity>
-                      ) : null}
-                    </View>
-                  )}
-                  <TouchableOpacity
-                    onPress={() => generateAiCards(aiRawText)}
-                    disabled={!aiRawText.trim()}
-                    style={{ backgroundColor: c.accent, borderRadius:12, padding:14, alignItems:'center', opacity: aiRawText.trim() ? 1 : 0.4 }}
-                  >
-                    <Text style={{ color:'#fff', fontWeight:'700', fontSize:14 }}>{t(lang, 'aiImport.generate')}</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-
-              {/* Loading */}
-              {(aiStatus === 'picking' || aiStatus === 'generating' || aiStatus === 'importing') && (
-                <View style={{ alignItems:'center', justifyContent:'center', paddingVertical:40, gap:12 }}>
-                  <ActivityIndicator size="large" color={c.accent} />
-                  <Text style={{ fontSize:13, color:c.t2, textAlign:'center' }}>{aiStatusMsg}</Text>
-                  {aiStatus === 'generating' && (
-                    <TouchableOpacity onPress={handleAiCancel} style={{ marginTop:8, paddingHorizontal:16, paddingVertical:8, borderRadius:10, backgroundColor: c.elevated, borderWidth:1, borderColor:c.border }}>
-                      <Text style={{ color:c.t3, fontSize:12, fontWeight:'600' }}>{t(lang, 'aiImport.cancel')}</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              )}
-
-              {/* Cards preview */}
-              {aiStatus === 'ready' && (
-                <View style={{ gap:10 }}>
-                  <Text style={{ fontSize:12, color:c.t2, fontWeight:'600' }}>{t(lang, 'aiImport.previewShort', { count: aiCards.length })}</Text>
-                  {aiCards.map((card) => (
-                    <View key={card.id} style={{ flexDirection:'row', gap:10, backgroundColor: c.elevated, borderRadius:12, padding:12, borderWidth:1, borderColor:c.border }}>
-                      <View style={{ flex:1, gap:4 }}>
-                        <Text style={{ fontSize:12, fontWeight:'700', color:c.t1 }} numberOfLines={2}>{card.question}</Text>
-                        <Text style={{ fontSize:11, color:c.t2, lineHeight:16 }} numberOfLines={3}>{card.answer}</Text>
-                      </View>
-                      <TouchableOpacity
-                        onPress={() => setAiCards(prev => prev.filter(cc => cc.id !== card.id))}
-                        hitSlop={{ top:8, bottom:8, left:8, right:8 }}
-                        style={{ width:26, height:26, borderRadius:8, backgroundColor:'rgba(239,68,68,0.10)', alignItems:'center', justifyContent:'center', alignSelf:'flex-start' }}
-                      >
-                        <Ionicons name="trash-outline" size={13} color="#F87171" />
-                      </TouchableOpacity>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </ScrollView>
-
-            {/* Footer */}
-            {aiStatus === 'ready' && (
-              <View style={{ flexDirection:'row', justifyContent:'flex-end', gap:10, padding:20, paddingTop:12, borderTopWidth:1, borderTopColor:c.border }}>
-                <TouchableOpacity onPress={() => { setShowAiImport(false); resetAiImport() }} style={{ paddingHorizontal:16, paddingVertical:10 }}>
-                  <Text style={{ color:c.t2, fontSize:14 }}>{t(lang, 'common.cancel')}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={handleAiImport}
-                  disabled={aiCards.length === 0}
-                  style={{ backgroundColor: c.accent, paddingHorizontal:18, paddingVertical:10, borderRadius:10, opacity: aiCards.length === 0 ? 0.4 : 1, flexDirection:'row', alignItems:'center', gap:6 }}
-                >
-                  <Ionicons name="sparkles" size={14} color="#fff" />
-                  <Text style={{ color:'#fff', fontWeight:'700', fontSize:14 }}>{t(lang, 'aiImport.importCards', { count: aiCards.length })}</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-        </View>
-      </Modal>
-
       {toastMsg && <Toast text={toastMsg.text} type={toastMsg.type} />}
     </SafeAreaView>
   )
