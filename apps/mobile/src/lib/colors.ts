@@ -2,15 +2,15 @@ import { useColorScheme } from 'react-native'
 import { useAppStore } from '../store'
 
 const D = {
-  bg:          '#0F1115',
-  surface:     '#13161C',
-  elevated:    '#171B22',
-  border:      'rgba(255,255,255,0.08)',
-  accent:      '#6366F1',
-  accentMuted: 'rgba(99,102,241,0.12)',
+  bg:          '#050510',
+  surface:     '#0F1020',
+  elevated:    '#13151C',
+  border:      'rgba(255,255,255,0.06)',
+  accent:      '#7B61FF',
+  accentMuted: 'rgba(123,97,255,0.12)',
   t1:          '#F0F2F5',
-  t2:          '#9FA6B3', // đồng bộ desktop #9FA6B3 (was #8B919E)
-  t3:          '#8B919E', // đồng bộ desktop #8B919E (was #5A6070 fail WCAG)
+  t2:          '#9FA6B3',
+  t3:          '#8B919E',
   error:       '#F87171',
   errorMuted:  'rgba(239,68,68,0.10)',
   success:     '#34D399',

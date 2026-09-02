@@ -1,7 +1,7 @@
 /**
  * FlashLearn Design Tokens — Single Source of Truth
- * Spec: Dark Mode First | Inter | Indigo #6366F1 | Calm/Premium/Minimal
- * Mirrors Linear + Obsidian + Raycast + Arc (40/30/20/10)
+ * Spec: Dark Mode First | Inter | Neon Purple #7B61FF → Cyan #00FFFF | Clean Minimal (Linear/Vercel)
+ * Synced with landing.html — Deep Slate #050510, Surface #0F1020, Elevated #13151C
  *
  * Tokens are defined as CSS-compatible values. Desktop resolves via CSS vars,
  * Mobile consumes raw hex/rgba. Tailwind configs in both apps extend from here
@@ -11,15 +11,15 @@
 // ─── 1. Color Tokens ────────────────────────────────────────────────────
 export const colors = {
   dark: {
-    bg: '#0F1115',
-    surface: '#13161C',
-    elevated: '#171B22',
-    border: 'rgba(255,255,255,0.08)', // spec exact
-    borderStrong: 'rgba(255,255,255,0.14)',
-    accent: '#6366F1', // Indigo — ONE primary accent only
-    accentHover: '#818CF8',
-    accentMuted: 'rgba(99,102,241,0.12)',
-    accentSubtle: 'rgba(99,102,241,0.08)',
+    bg: '#050510',
+    surface: '#0F1020',
+    elevated: '#13151C',
+    border: 'rgba(255,255,255,0.06)',
+    borderStrong: 'rgba(255,255,255,0.10)',
+    accent: '#7B61FF', // Neon Purple — landing primary
+    accentHover: '#6B4FE0',
+    accentMuted: 'rgba(123,97,255,0.12)',
+    accentSubtle: 'rgba(123,97,255,0.08)',
     text1: '#F0F2F5',
     text2: '#8B919E',
     text3: '#5A6070',
@@ -61,11 +61,11 @@ export const colors = {
 /** CSS variable channels (rgb triplet) — enables alpha modifiers: rgb(var(--fl-accent) / 0.12) */
 export const cssVars = {
   dark: {
-    '--fl-bg': '15 17 21',
-    '--fl-surface': '19 22 28',
-    '--fl-elev': '23 27 34',
+    '--fl-bg': '5 5 16',
+    '--fl-surface': '15 16 32',
+    '--fl-elev': '19 21 28',
     '--fl-border': '255 255 255',
-    '--fl-accent': '99 102 241',
+    '--fl-accent': '123 97 255',
     '--fl-t1': '240 242 245',
     '--fl-t2': '139 145 158',
     '--fl-t3': '90 96 112',
