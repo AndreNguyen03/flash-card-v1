@@ -51,14 +51,6 @@ export const routes: RouteObject[] = [
             lazy: () => import('../pages/QRSync').then((m) => ({ Component: m.default })),
           },
           {
-            path: 'pricing',
-            lazy: () => import('../pages/Pricing').then((m) => ({ Component: m.default })),
-          },
-          {
-            path: 'success',
-            lazy: () => import('../pages/Success').then((m) => ({ Component: m.default })),
-          },
-          {
             path: 'overlay',
             lazy: () => import('../pages/Overlay').then((m) => ({ Component: m.default })),
           },
