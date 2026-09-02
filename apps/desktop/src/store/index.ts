@@ -4,6 +4,8 @@ import type { User, Topic } from '@flashlearn/shared-types'
 import type { Language } from '@flashlearn/shared-utils'
 
 interface AppState {
+  // Permanent local ID — generated once, never changes regardless of auth state
+  localUserId: string
   user: User | null
   sessionLoading: boolean
   theme: 'light' | 'dark'
@@ -37,6 +39,7 @@ const prefersDark =
 export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
+      localUserId: crypto.randomUUID(), // generated once on first launch
       user: null,
       sessionLoading: true,
       theme: prefersDark ? 'dark' : 'light',
@@ -70,7 +73,14 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'flashlearn-settings',
-      partialize: (state) => ({ theme: state.theme, language: state.language, dailyGoal: state.dailyGoal, reminderEnabled: state.reminderEnabled, reminderTime: state.reminderTime }),
+      partialize: (state) => ({
+        localUserId: state.localUserId, // persist so it never changes
+        theme: state.theme,
+        language: state.language,
+        dailyGoal: state.dailyGoal,
+        reminderEnabled: state.reminderEnabled,
+        reminderTime: state.reminderTime,
+      }),
     },
   ),
 )
