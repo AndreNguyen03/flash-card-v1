@@ -71,7 +71,7 @@ export default function AutoImportModal({ topicId, userId, onClose, onImported }
   const navigate  = useNavigate()
   const isNewTopic = !topicId
   const lang      = useAppStore((s) => s.language) as 'vi' | 'en'
-  const groqApiKey = useAppStore((s) => s.groqApiKey)
+  const groqApiKey = import.meta.env.VITE_OPENROUTER_API_KEY as string ?? ''
 
   const [tab, setTab]           = useState<Tab>('file')
   const [status, setStatus]     = useState<Status>('idle')

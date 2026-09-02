@@ -14,7 +14,6 @@ interface AppState {
   dailyGoal: number
   reminderEnabled: boolean
   reminderTime: string
-  groqApiKey: string
   setUser: (user: User | null) => void
   setSessionLoading: (loading: boolean) => void
   setTheme: (theme: 'light' | 'dark') => void
@@ -29,7 +28,6 @@ interface AppState {
   setDailyGoal: (n: number) => void
   setReminderEnabled: (b: boolean) => void
   setReminderTime: (s: string) => void
-  setGroqApiKey: (k: string) => void
 }
 
 const prefersDark =
@@ -49,7 +47,6 @@ export const useAppStore = create<AppState>()(
       dailyGoal: 20,
       reminderEnabled: false,
       reminderTime: '09:00',
-      groqApiKey: '',
       setUser: (user) => set({ user }),
       setSessionLoading: (loading) => set({ sessionLoading: loading }),
       setTheme: (theme) => set({ theme }),
@@ -70,11 +67,10 @@ export const useAppStore = create<AppState>()(
       setDailyGoal: (dailyGoal) => set({ dailyGoal }),
       setReminderEnabled: (reminderEnabled) => set({ reminderEnabled }),
       setReminderTime: (reminderTime) => set({ reminderTime }),
-      setGroqApiKey: (groqApiKey) => set({ groqApiKey }),
     }),
     {
       name: 'flashlearn-settings',
-      partialize: (state) => ({ theme: state.theme, language: state.language, dailyGoal: state.dailyGoal, reminderEnabled: state.reminderEnabled, reminderTime: state.reminderTime, groqApiKey: state.groqApiKey }),
+      partialize: (state) => ({ theme: state.theme, language: state.language, dailyGoal: state.dailyGoal, reminderEnabled: state.reminderEnabled, reminderTime: state.reminderTime }),
     },
   ),
 )

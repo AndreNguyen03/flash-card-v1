@@ -68,10 +68,6 @@ export default function Settings() {
   const setReminderEnabled = useAppStore((s) => s.setReminderEnabled)
   const reminderTime    = useAppStore((s) => s.reminderTime)
   const setReminderTime = useAppStore((s) => s.setReminderTime)
-  const groqApiKey      = useAppStore((s) => s.groqApiKey)
-  const setGroqApiKey   = useAppStore((s) => s.setGroqApiKey)
-  const [groqKeyInput, setGroqKeyInput] = useState(groqApiKey)
-  const [groqKeySaved, setGroqKeySaved] = useState(false)
 
   return (
     <div className="w-full max-w-5xl xl:max-w-6xl mx-auto px-8 py-8 space-y-8">
@@ -209,44 +205,6 @@ export default function Settings() {
               </div>
             </div>
           )}
-        </div>
-      </section>
-
-      {/* ── Backup ── */}
-      <section>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.10em] mb-4" style={{ color: 'rgb(var(--fl-t3))' }}>{lang==='vi'?'AI Import':'AI Import'}</p>
-        <div className="rounded-xl border divide-y" style={{ borderColor: 'rgb(var(--fl-border) / 0.08)' }}>
-          <div className="px-5 py-4">
-            <p className="text-sm font-medium mb-0.5" style={{ color: 'rgb(var(--fl-t1))' }}>OpenRouter API Key</p>
-            <p className="text-xs mb-3" style={{ color: 'rgb(var(--fl-t3))' }}>
-              {lang==='vi'
-                ? <>Miễn phí tại <span style={{color:'rgb(var(--fl-accent))'}}>openrouter.ai</span> · Tự động chọn model free tốt nhất</>
-                : <>Free at <span style={{color:'rgb(var(--fl-accent))'}}>openrouter.ai</span> · Auto-selects best available free model</>}
-            </p>
-            <div className="flex gap-2">
-              <input
-                type="password"
-                value={groqKeyInput}
-                onChange={(e) => { setGroqKeyInput(e.target.value); setGroqKeySaved(false) }}
-                placeholder="sk-or-..."
-                className="flex-1 px-3 py-2 text-sm rounded-xl border font-mono"
-                style={{ background: 'rgb(var(--fl-elev))', borderColor: 'rgb(var(--fl-border) / 0.10)', color: 'rgb(var(--fl-t1))' }}
-              />
-              <button
-                onClick={() => { setGroqApiKey(groqKeyInput.trim()); setGroqKeySaved(true); toast.success(lang==='vi'?'Đã lưu API key':'API key saved') }}
-                disabled={groqKeyInput.trim() === groqApiKey}
-                className="px-4 py-2 rounded-xl text-sm font-medium text-white disabled:opacity-40 transition-all hover:brightness-110"
-                style={{ background: 'rgb(var(--fl-accent))' }}
-              >
-                {groqKeySaved ? (lang==='vi'?'Đã lưu ✓':'Saved ✓') : (lang==='vi'?'Lưu':'Save')}
-              </button>
-            </div>
-            {groqApiKey && (
-              <p className="text-xs mt-2" style={{ color: '#34D399' }}>
-                ✓ {lang==='vi'?'API key đã được cài':'API key configured'} · {groqApiKey.slice(0,8)}…
-              </p>
-            )}
-          </div>
         </div>
       </section>
 
