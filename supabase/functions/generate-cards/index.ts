@@ -27,30 +27,51 @@ function parseCards(raw: string): { question: string; answer: string }[] {
   } catch { return [] }
 }
 
+function userError(vi: string, en: string, lang?: string): Response {
+  const message = lang === 'en' ? en : vi
+  return new Response(
+    JSON.stringify({ error: message }),
+    { status: 200, headers: { ...CORS, 'Content-Type': 'application/json' } },
+  )
+}
+
+function json(data: unknown): Response {
+  return new Response(JSON.stringify(data), {
+    headers: { ...CORS, 'Content-Type': 'application/json' },
+  })
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
+
+  let lang: string | undefined
 
   try {
     const apiKey = Deno.env.get('OPENROUTER_API_KEY')
     if (!apiKey) {
-      return new Response(
-        JSON.stringify({ error: 'OPENROUTER_API_KEY not set in Supabase secrets' }),
-        { status: 500, headers: { ...CORS, 'Content-Type': 'application/json' } },
+      console.error('[generate-cards] OPENROUTER_API_KEY not configured')
+      return userError(
+        'Tính năng AI tạm thời không khả dụng. Vui lòng thử lại sau.',
+        'AI feature is temporarily unavailable. Please try again later.',
+        lang,
       )
     }
 
-    const { chunks, language } = await req.json() as { chunks: string[]; language?: string }
+    const body = await req.json() as { chunks?: string[]; language?: string }
+    const chunks = body.chunks
+    lang = body.language
+
     if (!Array.isArray(chunks) || chunks.length === 0) {
-      return new Response(JSON.stringify({ error: 'chunks array required' }), {
-        status: 400, headers: { ...CORS, 'Content-Type': 'application/json' },
-      })
+      return userError(
+        'Không có nội dung để tạo thẻ.',
+        'No content provided to generate cards.',
+        lang,
+      )
     }
 
-    const lang = language === 'vi' || language === 'en' ? language : undefined
-    const prompt = systemPrompt(lang)
+    const prompt = systemPrompt(lang === 'vi' || lang === 'en' ? lang : undefined)
 
-    // Call OpenRouter for each chunk in parallel (max 6)
-    const results = await Promise.all(
+    const results = await Promise.allSettled(
       chunks.slice(0, 6).map(async (chunk) => {
         const n = Math.max(3, Math.min(5, Math.ceil(chunk.length / 400)))
         const res = await fetch(AI_URL, {
@@ -70,27 +91,64 @@ Deno.serve(async (req) => {
             ],
           }),
         })
-        if (!res.ok) { console.error(`OpenRouter ${res.status}:`, await res.text()); return [] }
+
+        if (res.status === 429) throw new Error('RATE_LIMITED')
+        if (res.status === 402) throw new Error('QUOTA_EXCEEDED')
+        if (!res.ok) {
+          console.error(`[generate-cards] OpenRouter ${res.status}`)
+          return []
+        }
+
         const data = await res.json()
         return parseCards(data.choices?.[0]?.message?.content ?? '')
       }),
     )
 
+    // Collect fulfilled results; if all failed check why
+    const failed = results.filter(r => r.status === 'rejected').map(r => (r as PromiseRejectedResult).reason?.message)
+    if (failed.includes('RATE_LIMITED')) {
+      return userError(
+        'Đang có quá nhiều yêu cầu. Vui lòng thử lại sau 1 phút.',
+        'Too many requests. Please try again in 1 minute.',
+        lang,
+      )
+    }
+    if (failed.includes('QUOTA_EXCEEDED')) {
+      return userError(
+        'Hạn mức AI đã hết. Vui lòng thử lại vào ngày mai.',
+        'AI quota exceeded. Please try again tomorrow.',
+        lang,
+      )
+    }
+
+    const cards = results
+      .filter(r => r.status === 'fulfilled')
+      .flatMap(r => (r as PromiseFulfilledResult<{ question: string; answer: string }[]>).value)
+      .filter(c => c.question?.trim() && c.answer?.trim())
+
     // Dedup by question
     const seen = new Set<string>()
-    const cards = results.flat().filter((c) => {
-      if (!c.question?.trim() || !c.answer?.trim()) return false
+    const deduped = cards.filter(c => {
       const key = c.question.trim().toLowerCase().slice(0, 80)
       return seen.has(key) ? false : (seen.add(key), true)
     }).slice(0, 30)
 
-    return new Response(JSON.stringify({ cards }), {
-      headers: { ...CORS, 'Content-Type': 'application/json' },
-    })
+    if (deduped.length === 0) {
+      return userError(
+        'Không thể tạo thẻ từ nội dung này. Hãy thử với đoạn văn bản khác.',
+        'Could not generate cards from this content. Try with different text.',
+        lang,
+      )
+    }
+
+    return json({ cards: deduped })
+
   } catch (err) {
-    return new Response(
-      JSON.stringify({ error: err instanceof Error ? err.message : 'Unknown error' }),
-      { status: 500, headers: { ...CORS, 'Content-Type': 'application/json' } },
+    console.error('[generate-cards] unexpected error:', err)
+    return userError(
+      'Đã xảy ra lỗi khi tạo thẻ. Vui lòng thử lại.',
+      'An error occurred while generating cards. Please try again.',
+      lang,
     )
   }
 })
