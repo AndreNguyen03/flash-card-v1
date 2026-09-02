@@ -1,4 +1,4 @@
-import { createTopicsApi } from '@flashlearn/api'
-import { supabase } from '../lib/supabase'
+import { createLocalTopicsApi } from '@flashlearn/local-db'
+import { localDb } from '../lib/localDb'
 
-export const topicsApi = createTopicsApi(supabase)
+export const topicsApi = createLocalTopicsApi(localDb)

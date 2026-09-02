@@ -6,7 +6,8 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@flashlearn/api': path.resolve(__dirname, '../../packages/api/src'),
+      '@flashlearn/api':      path.resolve(__dirname, '../../packages/api/src'),
+      '@flashlearn/local-db': path.resolve(__dirname, '../../packages/local-db/src'),
     },
   },
   clearScreen: false,

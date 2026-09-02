@@ -14,11 +14,13 @@
   },
   "dependencies": {
     "@flashlearn/api": "workspace:*",
+    "@flashlearn/local-db": "workspace:*",
     "@flashlearn/shared-types": "workspace:*",
     "@flashlearn/shared-utils": "workspace:*",
     "@supabase/supabase-js": "^2.45.0",
     "@tauri-apps/api": "^2.0.0",
     "@tauri-apps/plugin-notification": "^2.3.3",
+    "@tauri-apps/plugin-sql": "^2.4.1",
     "framer-motion": "^13.1.1",
     "lucide-react": "^1.37.0",
     "mammoth": "^1.8.0",

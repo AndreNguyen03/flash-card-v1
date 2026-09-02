@@ -1,13 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useAppStore } from '../store'
 import { authApi } from '../features/auth/authApi'
 import { backupApi } from '../api/backup'
-import { getBalance } from '../features/billing/billingApi'
 import { t } from '@flashlearn/shared-utils'
 import type { BackupData } from '../api/backup'
-
 
 export default function Settings() {
   const navigate    = useNavigate()
@@ -17,11 +15,6 @@ export default function Settings() {
   const [signOutLoading, setSignOutLoading] = useState(false)
   const [exporting, setExporting]           = useState(false)
   const [importing, setImporting]           = useState(false)
-  const [balance, setBalance] = useState<number | null>(null)
-
-  useEffect(() => {
-    getBalance().then(setBalance).catch(() => setBalance(0))
-  }, [user?.id])
 
   async function handleSignOut() {
     setSignOutLoading(true)
@@ -69,12 +62,16 @@ export default function Settings() {
   const language = useAppStore((s) => s.language)
   const setLanguage = useAppStore((s) => s.setLanguage)
   const lang = language
-  const dailyGoal = (useAppStore((s:any)=>s.dailyGoal) ?? 20) as number
-  const setDailyGoalStore = useAppStore((s:any)=>s.setDailyGoal) as any
-  const reminderEnabled = (useAppStore((s:any)=>s.reminderEnabled) ?? false) as boolean
-  const setReminderEnabled = useAppStore((s:any)=>s.setReminderEnabled) as any
-  const reminderTime = (useAppStore((s:any)=>s.reminderTime) ?? '09:00') as string
-  const setReminderTime = useAppStore((s:any)=>s.setReminderTime) as any
+  const dailyGoal       = useAppStore((s) => s.dailyGoal)
+  const setDailyGoalStore = useAppStore((s) => s.setDailyGoal)
+  const reminderEnabled = useAppStore((s) => s.reminderEnabled)
+  const setReminderEnabled = useAppStore((s) => s.setReminderEnabled)
+  const reminderTime    = useAppStore((s) => s.reminderTime)
+  const setReminderTime = useAppStore((s) => s.setReminderTime)
+  const groqApiKey      = useAppStore((s) => s.groqApiKey)
+  const setGroqApiKey   = useAppStore((s) => s.setGroqApiKey)
+  const [groqKeyInput, setGroqKeyInput] = useState(groqApiKey)
+  const [groqKeySaved, setGroqKeySaved] = useState(false)
 
   return (
     <div className="w-full max-w-5xl xl:max-w-6xl mx-auto px-8 py-8 space-y-8">
@@ -217,6 +214,44 @@ export default function Settings() {
 
       {/* ── Backup ── */}
       <section>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.10em] mb-4" style={{ color: 'rgb(var(--fl-t3))' }}>{lang==='vi'?'AI Import':'AI Import'}</p>
+        <div className="rounded-xl border divide-y" style={{ borderColor: 'rgb(var(--fl-border) / 0.08)' }}>
+          <div className="px-5 py-4">
+            <p className="text-sm font-medium mb-0.5" style={{ color: 'rgb(var(--fl-t1))' }}>Groq API Key</p>
+            <p className="text-xs mb-3" style={{ color: 'rgb(var(--fl-t3))' }}>
+              {lang==='vi'
+                ? <>Miễn phí tại <span style={{color:'rgb(var(--fl-accent))'}}>console.groq.com</span> · Model: {'{'}llama-3.3-70b-versatile{'}'}</>
+                : <>Free at <span style={{color:'rgb(var(--fl-accent))'}}>console.groq.com</span> · Model: llama-3.3-70b-versatile</>}
+            </p>
+            <div className="flex gap-2">
+              <input
+                type="password"
+                value={groqKeyInput}
+                onChange={(e) => { setGroqKeyInput(e.target.value); setGroqKeySaved(false) }}
+                placeholder="gsk_..."
+                className="flex-1 px-3 py-2 text-sm rounded-xl border font-mono"
+                style={{ background: 'rgb(var(--fl-elev))', borderColor: 'rgb(var(--fl-border) / 0.10)', color: 'rgb(var(--fl-t1))' }}
+              />
+              <button
+                onClick={() => { setGroqApiKey(groqKeyInput.trim()); setGroqKeySaved(true); toast.success(lang==='vi'?'Đã lưu API key':'API key saved') }}
+                disabled={groqKeyInput.trim() === groqApiKey}
+                className="px-4 py-2 rounded-xl text-sm font-medium text-white disabled:opacity-40 transition-all hover:brightness-110"
+                style={{ background: 'rgb(var(--fl-accent))' }}
+              >
+                {groqKeySaved ? (lang==='vi'?'Đã lưu ✓':'Saved ✓') : (lang==='vi'?'Lưu':'Save')}
+              </button>
+            </div>
+            {groqApiKey && (
+              <p className="text-xs mt-2" style={{ color: '#34D399' }}>
+                ✓ {lang==='vi'?'API key đã được cài':'API key configured'} · {groqApiKey.slice(0,8)}…
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Backup ── */}
+      <section>
         <p className="text-[11px] font-semibold uppercase tracking-[0.10em] mb-4" style={{ color: 'rgb(var(--fl-t3))' }}>{t(lang, 'settings.backup')}</p>
         <div className="rounded-xl border divide-y" style={{ borderColor: 'rgb(var(--fl-border) / 0.08)' }}>
           <div className="flex items-center justify-between px-5 py-4">
@@ -276,28 +311,6 @@ export default function Settings() {
             <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ background: 'rgba(52,211,153,0.12)', color: '#34D399' }}>
               {t(lang, 'settings.active')}
             </span>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Billing ── */}
-      <section>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.10em] mb-4" style={{ color: 'rgb(var(--fl-t3))' }}>{t(lang, 'settings.billing')}</p>
-        <div className="rounded-xl border divide-y" style={{ borderColor: 'rgb(var(--fl-border) / 0.08)' }}>
-          <div className="flex items-center justify-between px-5 py-4">
-            <div>
-              <p className="text-sm font-medium" style={{ color: 'rgb(var(--fl-t1))' }}>{t(lang, 'settings.credits')}</p>
-              <p className="text-xs mt-0.5" style={{ color: 'rgb(var(--fl-t3))' }}>
-                {balance === null ? t(lang, 'common.loading') : t(lang, 'settings.creditsDesc', { balance: String(balance) })}
-              </p>
-            </div>
-            <button
-              onClick={() => navigate('/pricing')}
-              className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white hover:brightness-110"
-              style={{ background: 'rgb(var(--fl-accent))' }}
-            >
-              {t(lang, 'settings.buyMore')}
-            </button>
           </div>
         </div>
       </section>

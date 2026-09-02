@@ -17,6 +17,10 @@
     "core:window:allow-set-position",
     "core:event:allow-listen",
     "notification:default",
+    "sql:allow-execute",
+    "sql:allow-select",
+    "sql:allow-load",
+    "sql:allow-close",
     "core:tray:default"
   ]
 }

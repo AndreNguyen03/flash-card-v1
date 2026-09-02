@@ -2,10 +2,11 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { listen } from '@tauri-apps/api/event'
 import { Toaster } from 'sonner'
-import { LayoutDashboard, Library, CalendarDays, Clock3, Shuffle, AlertTriangle, Settings, Coins } from 'lucide-react'
+import { LayoutDashboard, Library, CalendarDays, Clock3, Shuffle, AlertTriangle, Settings } from 'lucide-react'
 import { useAppStore } from './store'
 import { t } from '@flashlearn/shared-utils'
 import { useReminder } from './hooks/useReminder'
+import { initLocalDb } from './lib/localDb'
 
 function NavItem({ to, end, icon: Icon, title, children }: { to: string; end?: boolean; icon: React.ElementType; title?: string; children: React.ReactNode }) {
   return (
@@ -61,6 +62,12 @@ export default function App() {
   useReminder()
   overlayRef.current  = overlayMode
 
+  // Init local SQLite schema on startup
+  useEffect(() => {
+    if (!isTauri()) return
+    initLocalDb().catch((e) => console.error('[localDb init]', e))
+  }, [])
+
   const mainNav = [
     { to: '/', label: t(lang, 'nav.dashboard'), end: true, icon: LayoutDashboard, title: undefined },
     { to: '/topics', label: t(lang, 'nav.topics'), icon: Library, title: undefined },
@@ -72,7 +79,6 @@ export default function App() {
     { to: '/study/weak', label: t(lang, 'nav.weak'), icon: AlertTriangle, title: lang === 'vi' ? 'Thẻ có tỷ lệ sai cao nhất' : 'Cards with highest error rate' },
   ]
   const bottomNav = [
-    { to: '/pricing', label: t(lang, 'nav.pricing'), icon: Coins, title: undefined },
     { to: '/settings', label: t(lang, 'nav.settings'), icon: Settings, title: undefined },
   ]
 
@@ -195,10 +201,7 @@ export default function App() {
             </div>
           </nav>
 
-          <div
-            className="px-4 py-3 border-t shrink-0"
-            style={{ borderColor: 'rgb(var(--fl-border) / 0.06)' }}
-          >
+          <div className="px-4 py-3 border-t shrink-0" style={{ borderColor: 'rgb(var(--fl-border) / 0.06)' }}>
             <p className="text-[10px] font-medium tracking-wide text-center" style={{ color: 'rgb(var(--fl-t3))' }}>
               © 2026 FlashLearn
             </p>

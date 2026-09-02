@@ -15,6 +15,7 @@
     "@babel/runtime": "^7.20.0",
     "@expo/vector-icons": "^15.1.1",
     "@flashlearn/api": "workspace:*",
+    "@flashlearn/local-db": "workspace:*",
     "@flashlearn/shared-types": "workspace:*",
     "@flashlearn/shared-utils": "workspace:*",
     "@react-native-async-storage/async-storage": "2.2.0",

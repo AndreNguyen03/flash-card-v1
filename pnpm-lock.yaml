@@ -35,6 +35,9 @@ importers:
       '@flashlearn/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@flashlearn/local-db':
+        specifier: workspace:*
+        version: link:../../packages/local-db
       '@flashlearn/shared-types':
         specifier: workspace:*
         version: link:../../packages/shared-types
@@ -50,6 +53,9 @@ importers:
       '@tauri-apps/plugin-notification':
         specifier: ^2.3.3
         version: 2.3.3
+      '@tauri-apps/plugin-sql':
+        specifier: ^2.4.1
+        version: 2.4.1
       framer-motion:
         specifier: ^13.1.1
         version: 13.1.1(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -129,6 +135,9 @@ importers:
       '@flashlearn/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@flashlearn/local-db':
+        specifier: workspace:*
+        version: link:../../packages/local-db
       '@flashlearn/shared-types':
         specifier: workspace:*
         version: link:../../packages/shared-types
@@ -235,6 +244,22 @@ importers:
         version: 5.9.3
 
   packages/design-tokens: {}
+
+  packages/local-db:
+    dependencies:
+      '@flashlearn/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
+      '@flashlearn/shared-utils':
+        specifier: workspace:*
+        version: link:../shared-utils
+      '@supabase/supabase-js':
+        specifier: ^2.45.0
+        version: 2.112.4
+    devDependencies:
+      typescript:
+        specifier: ^5.5.0
+        version: 5.9.3
 
   packages/shared-types:
     devDependencies:
@@ -1920,6 +1945,9 @@ packages:
 
   '@tauri-apps/plugin-notification@2.3.3':
     resolution: {integrity: sha512-Zw+ZH18RJb41G4NrfHgIuofJiymusqN+q8fGUIIV7vyCH+5sSn5coqRv/MWB9qETsUs97vmU045q7OyseCV3Qg==}
+
+  '@tauri-apps/plugin-sql@2.4.1':
+    resolution: {integrity: sha512-w9fImJ2XaCLFEj+kLbs8nO/Idq89mpjl//Bm37JZo8AugbaVzaW5iHTjjcozHjtLgjb0IAQjYromv0YpzDOFkA==}
 
   '@types/babel__core@7.20.5':
     resolution: {integrity: sha512-qoQprZvz5wQFJwMDqeseRXWv3rqMvhgpbXFfVyWhbx9X47POIA6i/+dXefEmZKoAgOaTdaIgNSMqMIU61yRyzA==}
@@ -7268,6 +7296,10 @@ snapshots:
       '@tauri-apps/cli-win32-x64-msvc': 2.11.4
 
   '@tauri-apps/plugin-notification@2.3.3':
+    dependencies:
+      '@tauri-apps/api': 2.11.1
+
+  '@tauri-apps/plugin-sql@2.4.1':
     dependencies:
       '@tauri-apps/api': 2.11.1
 
