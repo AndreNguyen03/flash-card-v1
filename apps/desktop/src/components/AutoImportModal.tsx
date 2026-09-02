@@ -70,8 +70,9 @@ async function aiGenerate(chunk: string, apiKey: string, lang: 'vi' | 'en'): Pro
 export default function AutoImportModal({ topicId, userId, onClose, onImported }: Props) {
   const navigate  = useNavigate()
   const isNewTopic = !topicId
-  const lang      = useAppStore((s) => s.language) as 'vi' | 'en'
-  const groqApiKey = import.meta.env.VITE_OPENROUTER_API_KEY as string ?? ''
+  const lang         = useAppStore((s) => s.language) as 'vi' | 'en'
+  const storeKey     = useAppStore((s) => s.openRouterKey)
+  const groqApiKey   = storeKey.trim() || (import.meta.env.VITE_OPENROUTER_API_KEY as string ?? '')
 
   const [tab, setTab]           = useState<Tab>('file')
   const [status, setStatus]     = useState<Status>('idle')

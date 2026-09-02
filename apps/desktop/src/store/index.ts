@@ -16,6 +16,7 @@ interface AppState {
   dailyGoal: number
   reminderEnabled: boolean
   reminderTime: string
+  openRouterKey: string
   setUser: (user: User | null) => void
   setSessionLoading: (loading: boolean) => void
   setTheme: (theme: 'light' | 'dark') => void
@@ -30,6 +31,7 @@ interface AppState {
   setDailyGoal: (n: number) => void
   setReminderEnabled: (b: boolean) => void
   setReminderTime: (s: string) => void
+  setOpenRouterKey: (k: string) => void
 }
 
 const prefersDark =
@@ -50,6 +52,7 @@ export const useAppStore = create<AppState>()(
       dailyGoal: 20,
       reminderEnabled: false,
       reminderTime: '09:00',
+      openRouterKey: '',
       setUser: (user) => set({ user }),
       setSessionLoading: (loading) => set({ sessionLoading: loading }),
       setTheme: (theme) => set({ theme }),
@@ -70,16 +73,18 @@ export const useAppStore = create<AppState>()(
       setDailyGoal: (dailyGoal) => set({ dailyGoal }),
       setReminderEnabled: (reminderEnabled) => set({ reminderEnabled }),
       setReminderTime: (reminderTime) => set({ reminderTime }),
+      setOpenRouterKey: (openRouterKey) => set({ openRouterKey }),
     }),
     {
       name: 'flashlearn-settings',
       partialize: (state) => ({
-        localUserId: state.localUserId, // persist so it never changes
+        localUserId: state.localUserId,
         theme: state.theme,
         language: state.language,
         dailyGoal: state.dailyGoal,
         reminderEnabled: state.reminderEnabled,
         reminderTime: state.reminderTime,
+        openRouterKey: state.openRouterKey,
       }),
     },
   ),
