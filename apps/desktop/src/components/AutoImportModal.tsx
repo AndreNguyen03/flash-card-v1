@@ -206,7 +206,7 @@ export default function AutoImportModal({ topicId, userId, onClose, onImported }
                   {statusMsg}
                 </div>
               )}
-              <button onClick={() => generate(rawText, nameFromText(rawText))} disabled={!rawText.trim() || !groqApiKey.trim()}
+              <button onClick={() => generate(rawText, nameFromText(rawText))} disabled={!rawText.trim()}
                 className="w-full py-2.5 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2 disabled:opacity-40 transition-all hover:brightness-110"
                 style={{ background: accent }}>
                 <Sparkles className="w-4 h-4" /> {t(lang, 'aiImport.generate')}
