@@ -156,6 +156,44 @@ export default function MixedReview() {
 
         {loadingTopics ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">{[1,2,3,4,5,6].map((i) => <div key={i} className="h-24 rounded-2xl animate-pulse" style={{ background: 'rgb(var(--fl-surface))' }} />)}</div>
+        ) : topics.length === 0 ? (
+          <div className="flex flex-col items-center text-center py-16 px-8 rounded-2xl border border-dashed" style={{ borderColor: 'rgb(var(--fl-border) / 0.12)', background: 'rgb(var(--fl-surface))', borderRadius: '16px' }}>
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4" style={{ background: 'rgba(99,102,241,0.10)', border: '1px solid rgba(99,102,241,0.16)' }}>
+              <Layers className="w-8 h-8" style={{ color: 'rgb(var(--fl-accent))' }} />
+            </div>
+            <h3 className="text-base font-semibold mb-1" style={{ color: 'rgb(var(--fl-t1))' }}>{t(lang, 'topics.noTopics')}</h3>
+            <p className="text-sm mb-1 max-w-sm leading-relaxed" style={{ color: 'rgb(var(--fl-t2))' }}>
+              {t(lang, 'topics.noTopicsDesc')}
+            </p>
+            <p className="text-xs mb-6" style={{ color: 'rgb(var(--fl-t3))' }}>{lang==='vi'?'Tạo chủ đề đầu tiên để có thể ôn tổng hợp.':'Create your first topic to use Mixed Review.'}</p>
+            <div className="flex gap-2">
+              <button onClick={() => navigate('/topics')} className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-semibold text-white hover:brightness-110 transition-all" style={{ background: 'rgb(var(--fl-accent))', boxShadow: '0 2px 10px rgba(99,102,241,0.30)' }}>
+                {t(lang, 'dashboard.createFirst')}
+              </button>
+              <button onClick={() => navigate('/topics')} className="px-5 py-2.5 rounded-xl text-sm font-medium border" style={{ background: 'rgb(var(--fl-elev))', borderColor: 'rgb(var(--fl-border) / 0.10)', color: 'rgb(var(--fl-t2))' }}>
+                {t(lang, 'nav.topics')}
+              </button>
+            </div>
+          </div>
+        ) : withCards.length === 0 ? (
+          <div className="flex flex-col items-center text-center py-16 px-8 rounded-2xl border border-dashed" style={{ borderColor: 'rgb(var(--fl-border) / 0.12)', background: 'rgb(var(--fl-surface))', borderRadius: '16px' }}>
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4" style={{ background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.16)' }}>
+              <Layers className="w-8 h-8" style={{ color: '#F59E0B' }} />
+            </div>
+            <h3 className="text-base font-semibold mb-1" style={{ color: 'rgb(var(--fl-t1))' }}>{t(lang, 'topicDetail.noCards')}</h3>
+            <p className="text-sm mb-1 max-w-sm leading-relaxed" style={{ color: 'rgb(var(--fl-t2))' }}>
+              {lang==='vi'?'Các chủ đề của bạn chưa có thẻ nào. Thêm thẻ để bắt đầu ôn tổng hợp.':'Your topics have no cards yet. Add cards to start Mixed Review.'}
+            </p>
+            <p className="text-xs mb-6" style={{ color: 'rgb(var(--fl-t3))' }}>{t(lang, 'topicDetail.noCardsDesc')}</p>
+            <div className="flex gap-2">
+              <button onClick={() => navigate('/topics')} className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-semibold text-white hover:brightness-110 transition-all" style={{ background: 'rgb(var(--fl-accent))' }}>
+                {t(lang, 'topics.aiImport')}
+              </button>
+              <button onClick={() => navigate('/topics')} className="px-5 py-2.5 rounded-xl text-sm font-medium border" style={{ background: 'rgb(var(--fl-elev))', borderColor: 'rgb(var(--fl-border) / 0.10)', color: 'rgb(var(--fl-t2))' }}>
+                {t(lang, 'common.back')}
+              </button>
+            </div>
+          </div>
         ) : (
           <>
             <div className="grid grid-cols-3 lg:grid-cols-4 gap-4 min-h-[38vh] content-start py-2">

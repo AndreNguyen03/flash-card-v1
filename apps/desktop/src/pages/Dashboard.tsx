@@ -3,9 +3,77 @@ import { Link } from 'react-router-dom'
 import { useAppStore } from '../store'
 import { t } from '@flashlearn/shared-utils'
 import { dashboardApi, getHeatmap } from '../api/dashboard'
+import { topicsApi } from '../api/topics'
+import { flashcardsApi } from '../api/flashcards'
+import { localDb } from '../lib/localDb'
 import { useRealtimeSync } from '../hooks/useRealtimeSync'
 import { ContributionHeatmap } from '../components/ui/heatmap'
 import type { DashboardStats } from '@flashlearn/shared-types'
+
+function computeStreaksLocal(logs: { reviewed_at: string }[]): { currentStreak: number; longestStreak: number } {
+  if (logs.length === 0) return { currentStreak: 0, longestStreak: 0 }
+  const toLocalDate = (iso: string) => {
+    const d = new Date(iso)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+  const dateSet = new Set(logs.map((l) => toLocalDate(l.reviewed_at)))
+  const dates = [...dateSet].sort().reverse()
+  const today = toLocalDate(new Date().toISOString())
+  const yesterday = toLocalDate(new Date(Date.now() - 86_400_000).toISOString())
+  let currentStreak = 0
+  if (dates[0] === today || dates[0] === yesterday) {
+    currentStreak = 1
+    for (let i = 1; i < dates.length; i++) {
+      const diffMs = new Date(dates[i - 1]).getTime() - new Date(dates[i]).getTime()
+      if (Math.round(diffMs / 86_400_000) === 1) currentStreak++
+      else break
+    }
+  }
+  let longestStreak = dates.length > 0 ? 1 : 0
+  let run = 1
+  for (let i = 1; i < dates.length; i++) {
+    const diffMs = new Date(dates[i - 1]).getTime() - new Date(dates[i]).getTime()
+    if (Math.round(diffMs / 86_400_000) === 1) { run++; if (run > longestStreak) longestStreak = run } else { run = 1 }
+  }
+  return { currentStreak, longestStreak: Math.max(longestStreak, currentStreak) }
+}
+
+async function getLocalStats(userId: string): Promise<DashboardStats> {
+  const todayStart = new Date()
+  todayStart.setHours(0, 0, 0, 0)
+  const todayISO = todayStart.toISOString()
+  const topics = await topicsApi.getAll(userId)
+  const ids = topics.map(t => t.id)
+  const [totalMap, dueCards, weakCards, allLogs, todayLogs] = await Promise.all([
+    ids.length ? flashcardsApi.getCountsByTopics(ids) : Promise.resolve({} as Record<string, number>),
+    flashcardsApi.getDue(userId),
+    flashcardsApi.getWeak(userId),
+    localDb.query<{ reviewed_at: string }>('SELECT reviewed_at FROM review_logs WHERE user_id = ? ORDER BY reviewed_at DESC', [userId]),
+    localDb.query<{ reviewed_at: string }>('SELECT reviewed_at FROM review_logs WHERE user_id = ? AND reviewed_at >= ?', [userId, todayISO]),
+  ])
+  const totalFlashcards = Object.values(totalMap).reduce((a, b) => a + (b as number), 0)
+  const { currentStreak, longestStreak } = computeStreaksLocal(allLogs)
+  return {
+    totalTopics: topics.length,
+    totalFlashcards,
+    dueFlashcards: dueCards.length,
+    weakFlashcards: weakCards.length,
+    reviewsToday: todayLogs.length,
+    currentStreak,
+    longestStreak,
+  }
+}
+
+async function getLocalHeatmap(userId: string): Promise<Record<string, number>> {
+  const rows = await localDb.query<{ reviewed_at: string }>('SELECT reviewed_at FROM review_logs WHERE user_id = ?', [userId])
+  const map: Record<string, number> = {}
+  for (const r of rows) {
+    const d = new Date(r.reviewed_at)
+    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    map[k] = (map[k] ?? 0) + 1
+  }
+  return map
+}
 
 function SCard({
   label, value, sub, to, accent, onClick,
@@ -81,17 +149,54 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  const storeTopicsCount = useAppStore((s) => s.topics.length)
+
   const load = useCallback(async () => {
     if (!user) return
     try {
       setLoading(true); setError(null)
+      // Guest (isAnonymous) has no Supabase data — use local SQLite directly so dashboard works offline
+      if ((user as any).isAnonymous) {
+        const [s, h] = await Promise.all([getLocalStats(user.id), getLocalHeatmap(user.id)])
+        setStats(s); setHeatmap(h)
+        return
+      }
       const [s, h] = await Promise.all([dashboardApi.getStats(user.id), getHeatmap(user.id)])
+      // Merge with local DB so dashboard reflects newly created topics before sync
+      try {
+        const localTopics = await topicsApi.getAll(user.id)
+        if (localTopics.length > s.totalTopics) s.totalTopics = localTopics.length
+        const ids = localTopics.map(t => t.id)
+        const [localTotalMap, localDueMap, localWeak] = await Promise.all([
+          flashcardsApi.getCountsByTopics(ids),
+          flashcardsApi.getDue(user.id),
+          flashcardsApi.getWeak(user.id),
+        ])
+        const localTotal = Object.values(localTotalMap).reduce((a,b)=>a+(b as number),0)
+        if (localTotal > s.totalFlashcards) s.totalFlashcards = localTotal
+        if (localDueMap.length > s.dueFlashcards) s.dueFlashcards = localDueMap.length
+        if (localWeak.length > s.weakFlashcards) s.weakFlashcards = localWeak.length
+        // Merge heatmap: include local pending logs not yet synced
+        try {
+          const localH = await getLocalHeatmap(user.id)
+          for (const [k, v] of Object.entries(localH)) h[k] = Math.max(h[k] ?? 0, v)
+        } catch {}
+      } catch { /* non-critical */ }
       setStats(s); setHeatmap(h)
     } catch (err) { setError(err instanceof Error ? err.message : t(lang, 'common.failedLoad')) }
     finally { setLoading(false) }
   }, [user, lang])
 
   useEffect(() => { load() }, [load])
+  // Refresh when store topics changes (local creation) so first topic shows immediately
+  useEffect(() => { if (user && storeTopicsCount > 0) load() }, [storeTopicsCount, user, load])
+  // Refresh on window focus / visibility (user navigates back from Topics)
+  useEffect(() => {
+    const onFocus = () => { if (user) load() }
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') onFocus() })
+    return () => { window.removeEventListener('focus', onFocus); document.removeEventListener('visibilitychange', onFocus as any) }
+  }, [user, load])
   useRealtimeSync(user?.id, ['topics', 'flashcards', 'review_logs'], load)
 
   if (!user) return null

@@ -85,24 +85,28 @@ export default function DueCards() {
 
   if (cards.length === 0) return (
     <div className="flex flex-col items-center justify-center min-h-[70vh] p-8 text-center max-w-md mx-auto">
-      <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-6" style={{ background: 'rgba(52,211,153,0.12)', border: '1px solid rgba(52,211,153,0.18)' }}>
-        <span style={{ fontSize: 28 }}>✓</span>
+      <div className="w-20 h-20 rounded-2xl flex items-center justify-center mb-6" style={{ background: 'rgba(52,211,153,0.12)', border: '1px solid rgba(52,211,153,0.18)' }}>
+        <span style={{ fontSize: 32 }}>✓</span>
       </div>
       <h2 className="text-2xl font-semibold tracking-tight mb-2" style={{ color: 'rgb(var(--fl-t1))' }}>{t(lang, 'study.allCaughtUp')}</h2>
-      <p className="text-sm leading-relaxed mb-8" style={{ color: 'rgb(var(--fl-t2))' }}>{t(lang, 'study.noDueDesc')}</p>
+      <p className="text-sm leading-relaxed mb-2" style={{ color: 'rgb(var(--fl-t2))' }}>{t(lang, 'study.noDueDesc')}</p>
+      <p className="text-xs mb-8" style={{ color: 'rgb(var(--fl-t3))' }}>{lang==='vi'?'Bạn đã hoàn thành hết thẻ đến hạn hôm nay. Hãy thử ôn tổng hợp hoặc củng cố thẻ yếu để giữ nhịp.':'All due cards done — try Mixed Review or strengthen weak cards to keep momentum.'}</p>
       <div className="grid grid-cols-2 gap-3 w-full mb-8">
         <div className="rounded-xl border p-4 text-left" style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.08)', borderRadius: '16px' }}>
           <p className="text-[11px] font-semibold uppercase tracking-widest mb-1" style={{ color: 'rgb(var(--fl-t3))' }}>{t(lang, 'study.noDue')}</p>
-          <p className="text-xl font-semibold" style={{ color: 'rgb(var(--fl-t1))' }}>—</p>
+          <p className="text-xl font-semibold" style={{ color: '#34D399' }}>0</p>
+          <p className="text-xs mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>{lang==='vi'?'Đã xong hết':'All done'}</p>
         </div>
         <div className="rounded-xl border p-4 text-left" style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.08)', borderRadius: '16px' }}>
           <p className="text-[11px] font-semibold uppercase tracking-widest mb-1" style={{ color: 'rgb(var(--fl-t3))' }}>{t(lang, 'study.weakTitle')}</p>
           <p className="text-xl font-semibold" style={{ color: '#F59E0B' }}>—</p>
+          <p className="text-xs mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>{t(lang, 'study.weakHint').slice(0, 32)}</p>
         </div>
       </div>
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3 justify-center">
+        <button onClick={() => navigate('/study/mixed')} className="px-5 py-2.5 rounded-xl text-sm font-medium border" style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.10)', color: 'rgb(var(--fl-t1))' }}>{t(lang, 'study.mixedTitle')}</button>
         <button onClick={() => navigate('/study/weak')} className="px-5 py-2.5 rounded-xl text-sm font-medium text-white" style={{ background: 'rgb(var(--fl-accent))' }}>{t(lang, 'study.reviewWeak')}</button>
-        <button onClick={() => navigate('/')} className="px-5 py-2.5 rounded-xl text-sm font-medium" style={{ background: 'rgb(var(--fl-elev))', color: 'rgb(var(--fl-t2))' }}>{t(lang, 'common.back')}</button>
+        <button onClick={() => navigate('/')} className="px-5 py-2.5 rounded-xl text-sm font-medium" style={{ background: 'rgb(var(--fl-elev))', color: 'rgb(var(--fl-t2))' }}>{t(lang, 'common.home')}</button>
       </div>
     </div>
   )

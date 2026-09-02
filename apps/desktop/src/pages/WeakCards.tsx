@@ -95,10 +95,23 @@ export default function WeakCards() {
       </div>
       <h2 className="text-xl font-semibold mb-2" style={{ color: 'rgb(var(--fl-t1))' }}>{t(lang, 'study.noWeak')}</h2>
       <p className="text-sm leading-relaxed mb-2" style={{ color: 'rgb(var(--fl-t2))' }}>{t(lang, 'study.noWeakDesc')}</p>
-      <p className="text-xs mb-8" style={{ color: 'rgb(var(--fl-t3))' }}>{lang==='vi'?'Tuyệt vời — không có thẻ nào cần củng cố!':'Great — no cards need strengthening!'}</p>
-      <div className="flex gap-3">
-        <button onClick={() => navigate('/study/mixed')} className="px-5 py-2.5 rounded-xl text-sm font-medium border" style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.08)', color: 'rgb(var(--fl-t1))' }}>{t(lang, 'study.mixedTitle')}</button>
-        <button onClick={() => navigate('/')} className="px-5 py-2.5 rounded-xl text-sm font-medium text-white" style={{ background: 'rgb(var(--fl-accent))' }}>{t(lang, 'common.home')}</button>
+      <p className="text-xs mb-8" style={{ color: 'rgb(var(--fl-t3))' }}>{lang==='vi'?'Tuyệt vời — không có thẻ nào cần củng cố! Giữ nhịp bằng ôn đến hạn hoặc tổng hợp.':'Great — no cards need strengthening! Keep momentum with Due or Mixed Review.'}</p>
+      <div className="grid grid-cols-2 gap-3 w-full mb-8">
+        <div className="rounded-xl border p-4 text-left" style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.08)', borderRadius: '16px' }}>
+          <p className="text-[11px] font-semibold uppercase tracking-widest mb-1" style={{ color: 'rgb(var(--fl-t3))' }}>{t(lang, 'dashboard.dueToday')}</p>
+          <p className="text-xl font-semibold" style={{ color: 'rgb(var(--fl-accent))' }}>—</p>
+          <p className="text-xs mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>{t(lang, 'study.dueTitle')}</p>
+        </div>
+        <div className="rounded-xl border p-4 text-left" style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.08)', borderRadius: '16px' }}>
+          <p className="text-[11px] font-semibold uppercase tracking-widest mb-1" style={{ color: 'rgb(var(--fl-t3))' }}>{t(lang, 'study.weakTitle')}</p>
+          <p className="text-xl font-semibold" style={{ color: '#34D399' }}>0</p>
+          <p className="text-xs mt-1" style={{ color: 'rgb(var(--fl-t3))' }}>{lang==='vi'?'Đã vững':'Solid'}</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-3 justify-center">
+        <button onClick={() => navigate('/study/due')} className="px-5 py-2.5 rounded-xl text-sm font-medium border" style={{ background: 'rgb(var(--fl-surface))', borderColor: 'rgb(var(--fl-border) / 0.08)', color: 'rgb(var(--fl-t1))' }}>{t(lang, 'study.dueTitle')}</button>
+        <button onClick={() => navigate('/study/mixed')} className="px-5 py-2.5 rounded-xl text-sm font-medium text-white" style={{ background: 'rgb(var(--fl-accent))' }}>{t(lang, 'study.mixedTitle')}</button>
+        <button onClick={() => navigate('/')} className="px-5 py-2.5 rounded-xl text-sm font-medium" style={{ background: 'rgb(var(--fl-elev))', color: 'rgb(var(--fl-t2))' }}>{t(lang, 'common.home')}</button>
       </div>
     </div>
   )

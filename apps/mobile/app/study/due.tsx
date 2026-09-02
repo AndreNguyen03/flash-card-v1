@@ -77,15 +77,23 @@ export default function DueCards() {
 
   if (cards.length === 0) return (
     <SafeAreaView style={[s.center, { backgroundColor: c.bg, padding: 32 }]} edges={['top']}>
-      <View style={{ width:64, height:64, borderRadius:16, backgroundColor: c.accent+'14', alignItems:'center', justifyContent:'center', marginBottom:16, borderWidth:1, borderColor:c.accent+'22' }}>
-        <Ionicons name="checkmark-circle" size={32} color={c.accent} />
+      <View style={{ width:64, height:64, borderRadius:16, backgroundColor: '#34D39914', alignItems:'center', justifyContent:'center', marginBottom:16, borderWidth:1, borderColor:'#34D39922' }}>
+        <Ionicons name="checkmark-done" size={32} color="#34D399" />
       </View>
       <Text style={{ fontSize: 20, fontWeight: '700', color: c.t1, marginBottom: 8 }}>{t(lang, 'study.allCaughtUp')}</Text>
-      <Text style={{ color: c.t2, textAlign: 'center', marginBottom: 28, fontSize: 14 }}>{t(lang, 'study.noDue')}</Text>
-      <TouchableOpacity onPress={() => router.back()} style={{ backgroundColor: c.accent, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 12, flexDirection:'row', alignItems:'center', gap:6 }}>
-        <Ionicons name="arrow-back" size={16} color="#fff" />
-        <Text style={{ color: '#fff', fontWeight: '600' }}>{t(lang, 'common.back')}</Text>
-      </TouchableOpacity>
+      <Text style={{ color: c.t2, textAlign: 'center', marginBottom: 6, fontSize: 14, lineHeight:20 }}>{t(lang, 'study.noDueDesc')}</Text>
+      <Text style={{ color: c.t3, textAlign:'center', fontSize: 12, marginBottom: 20 }}>{lang==='vi'?'Thử ôn tổng hợp hoặc củng cố thẻ yếu để giữ nhịp.':'Try Mixed Review or strengthen weak cards to keep momentum.'}</Text>
+      <View style={{ flexDirection:'row', gap: 10, flexWrap:'wrap', justifyContent:'center' }}>
+        <TouchableOpacity onPress={() => router.push('/study/mixed')} style={{ backgroundColor: c.surface, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12, borderWidth:1, borderColor:c.border }}>
+          <Text style={{ color: c.t1, fontWeight:'600', fontSize:13 }}>{t(lang, 'study.mixedTitle')}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => router.push('/study/weak')} style={{ backgroundColor: c.accent, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12 }}>
+          <Text style={{ color: '#fff', fontWeight:'600', fontSize:13 }}>{t(lang, 'study.reviewWeak')}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => router.back()} style={{ backgroundColor: c.elevated, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12, borderWidth:1, borderColor:c.border }}>
+          <Text style={{ color: c.t2, fontWeight:'600', fontSize:13 }}>{t(lang, 'common.home')}</Text>
+        </TouchableOpacity>
+      </View>
     </SafeAreaView>
   )
 

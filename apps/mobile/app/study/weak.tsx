@@ -81,13 +81,25 @@ export default function WeakCards() {
 
   if (cards.length === 0) return (
     <View style={[s.center, { backgroundColor: c.bg, padding: 32 }]}>
+      <View style={{ width:64, height:64, borderRadius:16, backgroundColor: '#F59E0B14', alignItems:'center', justifyContent:'center', marginBottom:16, borderWidth:1, borderColor:'#F59E0B22' }}>
+        <Text style={{ fontSize: 28 }}>✨</Text>
+      </View>
       <Text style={{ fontSize: 20, fontWeight: '700', color: c.t1, marginBottom: 8 }}>{t(lang, 'study.noWeak')}</Text>
-      <Text style={{ color: c.t2, textAlign: 'center', marginBottom: 28, fontSize: 14, lineHeight: 21 }}>
+      <Text style={{ color: c.t2, textAlign: 'center', marginBottom: 6, fontSize: 14, lineHeight: 21 }}>
         {t(lang, 'study.noWeakDesc')}
       </Text>
-      <TouchableOpacity onPress={() => router.back()} style={{ backgroundColor: c.accent, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 12 }}>
-        <Text style={{ color: '#fff', fontWeight: '600' }}>{t(lang, 'common.back')}</Text>
-      </TouchableOpacity>
+      <Text style={{ color: c.t3, textAlign:'center', fontSize: 12, marginBottom: 24 }}>{lang==='vi'?'Tuyệt vời — không có thẻ nào cần củng cố!':'Great — no cards need strengthening!'}</Text>
+      <View style={{ flexDirection:'row', gap: 10, flexWrap:'wrap', justifyContent:'center' }}>
+        <TouchableOpacity onPress={() => router.push('/study/due')} style={{ backgroundColor: c.surface, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12, borderWidth:1, borderColor:c.border }}>
+          <Text style={{ color: c.t1, fontWeight:'600', fontSize:13 }}>{t(lang, 'study.dueTitle')}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => router.push('/study/mixed')} style={{ backgroundColor: c.accent, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12 }}>
+          <Text style={{ color: '#fff', fontWeight:'600', fontSize:13 }}>{t(lang, 'study.mixedTitle')}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => router.back()} style={{ backgroundColor: c.elevated, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12, borderWidth:1, borderColor:c.border }}>
+          <Text style={{ color: c.t2, fontWeight:'600', fontSize:13 }}>{t(lang, 'common.home')}</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   )
 

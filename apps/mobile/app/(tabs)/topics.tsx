@@ -10,7 +10,7 @@ import { useRealtimeSync } from '@/hooks/useRealtimeSync'
 import { useColors } from '@/lib/colors'
 import { useToast } from '@/hooks/useToast'
 import { Toast } from '@/components/Toast'
-import { t, normalizeText } from '@flashlearn/shared-utils'
+import { t, normalizeTopicName } from '@flashlearn/shared-utils'
 import type { Topic, User } from '@flashlearn/shared-types'
 function SwipeableRow({ children, onDelete, c }: { children: React.ReactNode; onDelete: () => void; c: any }) {
   const translateX = useRef(new Animated.Value(0)).current
@@ -83,14 +83,14 @@ export default function Topics() {
   const handleCreate = async () => {
     if (!user || !formName.trim() || submitting) return
     setSubmitting(true)
-    try { await topicsApi.create(user.id, normalizeText(formName.trim(), lang)); setFormName(''); setShowCreate(false); await load(); showToast(t(lang, 'topics.created')) }
+    try { await topicsApi.create(user.id, normalizeTopicName(formName.trim(), lang)); setFormName(''); setShowCreate(false); await load(); showToast(t(lang, 'topics.created')) }
     catch (err) { setError(err instanceof Error ? err.message : t(lang, 'common.failedCreate')); showToast(t(lang, 'topics.createFailed'), 'error') }
     finally { setSubmitting(false) }
   }
   const handleUpdate = async () => {
     if (!editing || !formName.trim() || submitting) return
     setSubmitting(true)
-    try { await topicsApi.update(editing.id, normalizeText(formName.trim(), lang)); setEditing(null); setFormName(''); await load(); showToast(t(lang, 'topics.updated')) }
+    try { await topicsApi.update(editing.id, normalizeTopicName(formName.trim(), lang)); setEditing(null); setFormName(''); await load(); showToast(t(lang, 'topics.updated')) }
     catch (err) { setError(err instanceof Error ? err.message : t(lang, 'common.failedUpdate')); showToast(t(lang, 'topics.updateFailed'), 'error') }
     finally { setSubmitting(false) }
   }
@@ -98,7 +98,7 @@ export default function Topics() {
     Alert.alert(t(lang, 'common.delete'), t(lang, 'common.confirmDelete', { name: topic.name }), [
       { text: t(lang, 'common.cancel'), style: 'cancel' },
       { text: t(lang, 'common.delete'), style: 'destructive', onPress: async () => {
-        try { await topicsApi.delete(topic.id); await load(); showToast(t(lang, 'topics.deleted')) }
+        try { if (!user) return; await topicsApi.delete(topic.id, user.id); await load(); showToast(t(lang, 'topics.deleted')) }
         catch (err) { setError(err instanceof Error ? err.message : t(lang, 'common.failedDelete')); showToast(t(lang, 'topics.deleteFailed'), 'error') }
       }},
     ])

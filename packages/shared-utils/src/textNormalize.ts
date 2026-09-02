@@ -97,10 +97,13 @@ export function normalizeForDedup(input: string, lang: Language = 'vi'): string 
   return normalizeText(input, lang).toLocaleLowerCase(lang === 'vi' ? 'vi-VN' : 'en-US')
 }
 
-/** Small helper to normalize topic names: single-line, collapsed, max 80 chars */
+/** Small helper to normalize topic names: single-line, collapsed, max 30 chars (short, 2-4 words) — extracts core topic, not generic */
 export function normalizeTopicName(input: string, lang: Language = 'vi'): string {
   const normalized = normalizeText(input, lang).replace(/\n/g, ' ').replace(/ {2,}/g, ' ').trim()
-  return normalized.slice(0, 80)
+  if (normalized.length <= 30) return normalized
+  const cut = normalized.slice(0, 30)
+  const lastSpace = cut.lastIndexOf(' ')
+  return (lastSpace > 12 ? cut.slice(0, lastSpace) : cut).trim()
 }
 
 /** Normalize a Q/A pair (both fields) */

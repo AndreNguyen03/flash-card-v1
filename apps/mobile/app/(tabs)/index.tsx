@@ -5,10 +5,13 @@ import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
 import { useAppStore } from '@/store'
 import { dashboardApi, getHeatmap } from '@/api/dashboard'
+import { topicsApi } from '@/api/topics'
+import { flashcardsApi } from '@/api/flashcards'
 import { useRealtimeSync } from '@/hooks/useRealtimeSync'
 import { useColors } from '@/lib/colors'
 import { ContributionHeatmap } from '@/components/heatmap'
 import { t } from '@flashlearn/shared-utils'
+import { useFocusEffect } from 'expo-router'
 import type { DashboardStats, User } from '@flashlearn/shared-types'
 
 function StatCard({
@@ -38,14 +41,36 @@ export default function Dashboard() {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError]   = useState<string | null>(null)
 
+  const storeTopicsCount = useAppStore((s: any) => s.topics?.length ?? 0)
   const load = useCallback(async () => {
     if (!user) return
-    try { setLoading(true); setError(null); const [s,h]=await Promise.all([dashboardApi.getStats(user.id), getHeatmap(user.id)]); setStats(s); setHeatmap(h) }
+    try {
+      setLoading(true); setError(null)
+      const [s,h]=await Promise.all([dashboardApi.getStats(user.id), getHeatmap(user.id)])
+      try {
+        const localTopics = await topicsApi.getAll(user.id)
+        if (localTopics.length > s.totalTopics) s.totalTopics = localTopics.length
+        const ids = localTopics.map((tt:any)=>tt.id)
+        const [localTotalMap, localDue, localWeak] = await Promise.all([
+          flashcardsApi.getCountsByTopics(ids),
+          flashcardsApi.getDue(user.id),
+          flashcardsApi.getWeak(user.id),
+        ])
+        const localTotal = Object.values(localTotalMap as Record<string,number>).reduce((a,b)=>a+b,0)
+        if (localTotal > s.totalFlashcards) s.totalFlashcards = localTotal
+        if (localDue.length > s.dueFlashcards) s.dueFlashcards = localDue.length
+        if (localWeak.length > s.weakFlashcards) s.weakFlashcards = localWeak.length
+      } catch {}
+      setStats(s); setHeatmap(h)
+    }
     catch (err) { setError(err instanceof Error ? err.message : t(lang, 'common.failedLoad')) }
     finally { setLoading(false) }
   }, [user, lang])
 
   useEffect(() => { load() }, [load])
+  useEffect(() => { if (user && storeTopicsCount > 0) load() }, [storeTopicsCount, user, load])
+  // Refresh when tab regains focus (user comes back from Topics)
+  useFocusEffect(useCallback(() => { if (user) load() }, [user, load]))
   useRealtimeSync(user?.id, ['topics', 'flashcards', 'review_logs'], load)
 
   const onRefresh = useCallback(async () => {

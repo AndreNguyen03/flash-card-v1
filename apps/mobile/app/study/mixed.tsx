@@ -175,6 +175,30 @@ export default function MixedReview() {
 
         {loadingTopics ? (
           <View style={s.center}><ActivityIndicator size="large" color={c.accent} /></View>
+        ) : topics.length === 0 ? (
+          <View style={[s.center, { padding: 32 }]}>
+            <View style={{ width: 64, height: 64, borderRadius: 16, backgroundColor: c.accentMuted, alignItems:'center', justifyContent:'center', marginBottom: 16, borderWidth:1, borderColor:c.accent+'22' }}>
+              <Ionicons name="layers-outline" size={28} color={c.accent} />
+            </View>
+            <Text style={{ fontSize: 17, fontWeight:'700', color: c.t1, marginBottom: 6, textAlign:'center' }}>{t(lang, 'topics.noTopics')}</Text>
+            <Text style={{ fontSize: 13, color: c.t2, textAlign:'center', lineHeight: 20, marginBottom: 8 }}>{t(lang, 'topics.noTopicsDesc')}</Text>
+            <Text style={{ fontSize: 12, color: c.t3, textAlign:'center', marginBottom: 24 }}>{lang==='vi'?'Tạo chủ đề đầu tiên để ôn tổng hợp.':'Create your first topic to use Mixed Review.'}</Text>
+            <TouchableOpacity onPress={() => router.push('/(tabs)/topics')} style={{ backgroundColor: c.accent, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12, flexDirection:'row', alignItems:'center', gap:6 }}>
+              <Ionicons name="add" size={16} color="#fff" /><Text style={{ color:'#fff', fontWeight:'700', fontSize:14 }}>{t(lang, 'dashboard.createFirst')}</Text>
+            </TouchableOpacity>
+          </View>
+        ) : withCards.length === 0 ? (
+          <View style={[s.center, { padding: 32 }]}>
+            <View style={{ width: 64, height: 64, borderRadius: 16, backgroundColor: c.warning+'14', alignItems:'center', justifyContent:'center', marginBottom: 16, borderWidth:1, borderColor:c.warning+'22' }}>
+              <Ionicons name="document-text-outline" size={28} color={c.warning} />
+            </View>
+            <Text style={{ fontSize: 17, fontWeight:'700', color: c.t1, marginBottom: 6 }}>{t(lang, 'topicDetail.noCards')}</Text>
+            <Text style={{ fontSize: 13, color: c.t2, textAlign:'center', lineHeight: 20, marginBottom: 8 }}>{lang==='vi'?'Các chủ đề chưa có thẻ nào. Thêm thẻ để ôn tổng hợp.':'Your topics have no cards yet. Add cards to start.'}</Text>
+            <Text style={{ fontSize: 12, color: c.t3, textAlign:'center', marginBottom: 24 }}>{t(lang, 'topicDetail.noCardsDesc')}</Text>
+            <TouchableOpacity onPress={() => router.push('/(tabs)/topics')} style={{ backgroundColor: c.accent, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12 }}>
+              <Text style={{ color:'#fff', fontWeight:'700' }}>{t(lang, 'nav.topics')}</Text>
+            </TouchableOpacity>
+          </View>
         ) : (
           <>
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, gap: 8 }}>

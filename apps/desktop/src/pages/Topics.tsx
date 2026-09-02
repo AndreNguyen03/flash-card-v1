@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Layers, MoreHorizontal, Pencil, Sparkles, Trash2, Search, X, Play, Plus } from 'lucide-react'
 import { useAppStore } from '../store'
-import { t, normalizeText } from '@flashlearn/shared-utils'
+import { t, normalizeTopicName } from '@flashlearn/shared-utils'
 import { topicsApi } from '../api/topics'
 import { flashcardsApi } from '../api/flashcards'
 import { useRealtimeSync } from '../hooks/useRealtimeSync'
@@ -71,7 +71,7 @@ export default function Topics() {
     e.preventDefault()
     if (!user || !formName.trim()) return
     try {
-      const name = normalizeText(formName.trim(), lang)
+      const name = normalizeTopicName(formName.trim(), lang)
       await topicsApi.create(user.id, name)
       setFormName(''); setShowCreate(false); await load()
       toast.success(t(lang, 'topics.created'), { description: name })
@@ -81,7 +81,7 @@ export default function Topics() {
     e.preventDefault()
     if (!editing || !formName.trim()) return
     try {
-      const name = normalizeText(formName.trim(), lang)
+      const name = normalizeTopicName(formName.trim(), lang)
       await topicsApi.update(editing.id, name)
       setEditing(null); setFormName(''); await load()
       toast.success(t(lang, 'topics.updated'))
@@ -429,6 +429,7 @@ export default function Topics() {
         <form onSubmit={handleCreate} className="space-y-4">
           <input
             autoFocus
+            maxLength={30}
             value={formName}
             onChange={(e) => setFormName(e.target.value)}
             placeholder={t(lang, 'aiImport.topicPlaceholder')}
@@ -437,6 +438,7 @@ export default function Topics() {
             onFocus={(e) => { e.target.style.borderColor = 'rgb(var(--fl-accent) / 0.45)' }}
             onBlur={(e)  => { e.target.style.borderColor = 'rgb(var(--fl-border) / 0.10)' }}
           />
+          <p className="text-[11px] text-right" style={{ color: 'rgb(var(--fl-t3))' }}>{formName.length}/30</p>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setShowCreate(false)}> {t(lang, 'common.cancel')}</Button>
             <Button type="submit" disabled={!formName.trim()}> {t(lang, 'common.create')}</Button>
@@ -448,6 +450,7 @@ export default function Topics() {
         <form onSubmit={handleUpdate} className="space-y-4">
           <input
             autoFocus
+            maxLength={30}
             value={formName}
             onChange={(e) => setFormName(e.target.value)}
             className="w-full px-3 py-2.5 text-sm rounded-xl border transition-colors"
@@ -455,6 +458,7 @@ export default function Topics() {
             onFocus={(e) => { e.target.style.borderColor = 'rgb(var(--fl-accent) / 0.45)' }}
             onBlur={(e)  => { e.target.style.borderColor = 'rgb(var(--fl-border) / 0.10)' }}
           />
+          <p className="text-[11px] text-right" style={{ color: 'rgb(var(--fl-t3))' }}>{formName.length}/30</p>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setEditing(null)}> {t(lang, 'common.cancel')}</Button>
             <Button type="submit" disabled={!formName.trim()}> {t(lang, 'common.save')}</Button>
