@@ -217,18 +217,18 @@ export default function Settings() {
         <p className="text-[11px] font-semibold uppercase tracking-[0.10em] mb-4" style={{ color: 'rgb(var(--fl-t3))' }}>{lang==='vi'?'AI Import':'AI Import'}</p>
         <div className="rounded-xl border divide-y" style={{ borderColor: 'rgb(var(--fl-border) / 0.08)' }}>
           <div className="px-5 py-4">
-            <p className="text-sm font-medium mb-0.5" style={{ color: 'rgb(var(--fl-t1))' }}>Groq API Key</p>
+            <p className="text-sm font-medium mb-0.5" style={{ color: 'rgb(var(--fl-t1))' }}>OpenRouter API Key</p>
             <p className="text-xs mb-3" style={{ color: 'rgb(var(--fl-t3))' }}>
               {lang==='vi'
-                ? <>Miễn phí tại <span style={{color:'rgb(var(--fl-accent))'}}>console.groq.com</span> · Model: {'{'}llama-3.3-70b-versatile{'}'}</>
-                : <>Free at <span style={{color:'rgb(var(--fl-accent))'}}>console.groq.com</span> · Model: llama-3.3-70b-versatile</>}
+                ? <>Miễn phí tại <span style={{color:'rgb(var(--fl-accent))'}}>openrouter.ai</span> · Tự động chọn model free tốt nhất</>
+                : <>Free at <span style={{color:'rgb(var(--fl-accent))'}}>openrouter.ai</span> · Auto-selects best available free model</>}
             </p>
             <div className="flex gap-2">
               <input
                 type="password"
                 value={groqKeyInput}
                 onChange={(e) => { setGroqKeyInput(e.target.value); setGroqKeySaved(false) }}
-                placeholder="gsk_..."
+                placeholder="sk-or-..."
                 className="flex-1 px-3 py-2 text-sm rounded-xl border font-mono"
                 style={{ background: 'rgb(var(--fl-elev))', borderColor: 'rgb(var(--fl-border) / 0.10)', color: 'rgb(var(--fl-t1))' }}
               />

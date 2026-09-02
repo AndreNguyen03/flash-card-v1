@@ -21,8 +21,8 @@ interface Props {
   onImported: (topicId: string) => void
 }
 
-const GROQ_MODEL = 'llama-3.3-70b-versatile'
-const GROQ_URL   = 'https://api.groq.com/openai/v1/chat/completions'
+const AI_MODEL = 'openrouter/free'
+const AI_URL   = 'https://openrouter.ai/api/v1/chat/completions'
 
 function nameFromFile(f: string) {
   return f.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).slice(0, 80)
@@ -31,12 +31,17 @@ function nameFromText(t: string) {
   return (t.split(/\r?\n/).find(l => l.trim())?.trim() ?? '').slice(0, 80)
 }
 
-async function groqGenerate(chunk: string, apiKey: string, lang: 'vi' | 'en'): Promise<{ question: string; answer: string }[]> {
-  const res = await fetch(GROQ_URL, {
+async function aiGenerate(chunk: string, apiKey: string, lang: 'vi' | 'en'): Promise<{ question: string; answer: string }[]> {
+  const res = await fetch(AI_URL, {
     method: 'POST',
-    headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+      'HTTP-Referer': 'https://flashlearn.app',
+      'X-Title': 'FlashLearn',
+    },
     body: JSON.stringify({
-      model: GROQ_MODEL,
+      model: AI_MODEL,
       messages: [
         { role: 'system', content: getSystemPrompt(lang) },
         { role: 'user',   content: buildPrompt(chunk, 5, lang) },
@@ -104,7 +109,7 @@ export default function AutoImportModal({ topicId, userId, onClose, onImported }
       for (let i = 0; i < chunks.length; i++) {
         if (cancelledRef.current) return
         setStatusMsg(`${t(lang, 'aiImport.generating')} (${i + 1}/${chunks.length})`)
-        const cards = await groqGenerate(chunks[i], groqApiKey, lang)
+        const cards = await aiGenerate(chunks[i], groqApiKey, lang)
         cards.forEach((c, j) => all.push({ id: `${i}-${j}`, question: normalizeText(c.question, lang), answer: normalizeText(c.answer, lang) }))
       }
     } catch (err) {
@@ -191,12 +196,12 @@ export default function AutoImportModal({ topicId, userId, onClose, onImported }
             <Key className="w-4 h-4 mt-0.5 shrink-0" style={{ color: accent }} />
             <div className="flex-1 min-w-0">
               <p className="text-xs font-medium" style={{ color: accent }}>
-                {lang === 'vi' ? 'Chưa có Groq API key' : 'Groq API key required'}
+                {lang === 'vi' ? 'Chưa có OpenRouter API key' : 'OpenRouter API key required'}
               </p>
               <p className="text-xs mt-0.5" style={{ color: t2 }}>
                 {lang === 'vi'
-                  ? 'Lấy miễn phí tại console.groq.com, rồi thêm vào Cài đặt'
-                  : 'Get yours free at console.groq.com, then add it in Settings'}
+                  ? 'Lấy miễn phí tại openrouter.ai, rồi thêm vào Cài đặt'
+                  : 'Get yours free at openrouter.ai, then add it in Settings'}
               </p>
               <button onClick={() => { onClose(); navigate('/settings') }}
                 className="mt-1.5 text-xs font-semibold" style={{ color: accent }}>
