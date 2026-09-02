@@ -70,9 +70,8 @@ async function aiGenerate(chunk: string, apiKey: string, lang: 'vi' | 'en'): Pro
 export default function AutoImportModal({ topicId, userId, onClose, onImported }: Props) {
   const navigate  = useNavigate()
   const isNewTopic = !topicId
-  const lang         = useAppStore((s) => s.language) as 'vi' | 'en'
-  const storeKey     = useAppStore((s) => s.openRouterKey)
-  const groqApiKey   = storeKey.trim() || (import.meta.env.VITE_OPENROUTER_API_KEY as string ?? '')
+  const lang       = useAppStore((s) => s.language) as 'vi' | 'en'
+  const groqApiKey = (import.meta.env.VITE_OPENROUTER_API_KEY as string) ?? ''
 
   const [tab, setTab]           = useState<Tab>('file')
   const [status, setStatus]     = useState<Status>('idle')
@@ -201,13 +200,9 @@ export default function AutoImportModal({ topicId, userId, onClose, onImported }
               </p>
               <p className="text-xs mt-0.5" style={{ color: t2 }}>
                 {lang === 'vi'
-                  ? 'Lấy miễn phí tại openrouter.ai, rồi thêm vào Cài đặt'
-                  : 'Get yours free at openrouter.ai, then add it in Settings'}
+                  ? 'Thêm VITE_OPENROUTER_API_KEY vào file .env rồi restart app'
+                  : 'Add VITE_OPENROUTER_API_KEY to your .env file and restart'}
               </p>
-              <button onClick={() => { onClose(); navigate('/settings') }}
-                className="mt-1.5 text-xs font-semibold" style={{ color: accent }}>
-                {lang === 'vi' ? 'Mở Cài đặt →' : 'Open Settings →'}
-              </button>
             </div>
           </div>
         )}

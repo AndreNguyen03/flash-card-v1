@@ -68,10 +68,6 @@ export default function Settings() {
   const setReminderEnabled = useAppStore((s) => s.setReminderEnabled)
   const reminderTime      = useAppStore((s) => s.reminderTime)
   const setReminderTime   = useAppStore((s) => s.setReminderTime)
-  const openRouterKey     = useAppStore((s) => s.openRouterKey)
-  const setOpenRouterKey  = useAppStore((s) => s.setOpenRouterKey)
-  const [keyInput, setKeyInput] = useState(openRouterKey)
-
   return (
     <div className="w-full max-w-5xl xl:max-w-6xl mx-auto px-8 py-8 space-y-8">
       {/* ── Page header ── */}
@@ -208,44 +204,6 @@ export default function Settings() {
               </div>
             </div>
           )}
-        </div>
-      </section>
-
-      {/* ── Backup ── */}
-      <section>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.10em] mb-4" style={{ color: 'rgb(var(--fl-t3))' }}>AI Import</p>
-        <div className="rounded-xl border" style={{ borderColor: 'rgb(var(--fl-border) / 0.08)' }}>
-          <div className="px-5 py-4">
-            <p className="text-sm font-medium mb-0.5" style={{ color: 'rgb(var(--fl-t1))' }}>OpenRouter API Key</p>
-            <p className="text-xs mb-3" style={{ color: 'rgb(var(--fl-t3))' }}>
-              {lang === 'vi'
-                ? 'Lấy miễn phí tại openrouter.ai — AI tự chọn model free tốt nhất'
-                : 'Get free at openrouter.ai — auto-selects best free model'}
-            </p>
-            <div className="flex gap-2">
-              <input
-                type="password"
-                value={keyInput}
-                onChange={(e) => setKeyInput(e.target.value)}
-                placeholder="sk-or-..."
-                className="flex-1 px-3 py-2 text-sm rounded-xl border font-mono"
-                style={{ background: 'rgb(var(--fl-elev))', borderColor: 'rgb(var(--fl-border) / 0.10)', color: 'rgb(var(--fl-t1))' }}
-              />
-              <button
-                onClick={() => { setOpenRouterKey(keyInput.trim()); toast.success(lang === 'vi' ? 'Đã lưu API key' : 'API key saved') }}
-                disabled={keyInput.trim() === openRouterKey}
-                className="px-4 py-2 rounded-xl text-sm font-medium text-white disabled:opacity-40 transition-all hover:brightness-110"
-                style={{ background: 'rgb(var(--fl-accent))' }}
-              >
-                {lang === 'vi' ? 'Lưu' : 'Save'}
-              </button>
-            </div>
-            {openRouterKey && (
-              <p className="text-xs mt-2 flex items-center gap-1.5" style={{ color: '#34D399' }}>
-                ✓ {lang === 'vi' ? 'Đã cấu hình' : 'Configured'} · {openRouterKey.slice(0, 10)}…
-              </p>
-            )}
-          </div>
         </div>
       </section>
 
