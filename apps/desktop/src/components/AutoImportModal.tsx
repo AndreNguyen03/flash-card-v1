@@ -121,18 +121,18 @@ export default function AutoImportModal({ topicId, userId, onClose, onImported }
       try {
         if ((user as any)?.isAnonymous) {
           // Guest: use server RPC get_guest_daily_usage (global VN clock), fallback to localStorage
-          const { data, error } = await supabase.rpc('get_guest_daily_usage' as any, { p_user_id: userId } as any)
-          if (!error && data && (data as any)[0]) {
-            const row = (data as any)[0] as { used:number; remaining:number }
+          const { data, error } = await supabase.rpc('get_guest_daily_usage', { p_user_id: userId })
+          if (!error && data && data[0]) {
+            const row = data[0]
             if (!cancelled) setDailyUsage({ used: row.used ?? 0, remaining: row.remaining ?? DAILY_AI_LIMIT })
             return
           }
           throw error ?? new Error('rpc failed')
         }
         // Authed: try RPC get_daily_ai_usage first (server VN time), fallback to direct query
-        const { data: rpcData, error: rpcErr } = await supabase.rpc('get_daily_ai_usage' as any, { p_user_id: userId } as any)
-        if (!rpcErr && rpcData && (rpcData as any)[0]) {
-          const row = (rpcData as any)[0] as { used:number; remaining:number }
+        const { data: rpcData, error: rpcErr } = await supabase.rpc('get_daily_ai_usage', { p_user_id: userId })
+        if (!rpcErr && rpcData && rpcData[0]) {
+          const row = rpcData[0]
           if (!cancelled) setDailyUsage({ used: row.used ?? 0, remaining: row.remaining ?? DAILY_AI_LIMIT })
           return
         }

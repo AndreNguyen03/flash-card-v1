@@ -25,7 +25,7 @@ function statusLabel(lang: 'vi'|'en', status: QRSyncStatus): string {
 
 export default function QRSync() {
   const user     = useAppStore((s) => s.user)
-  const lang     = useAppStore((s: any) => s.language) as 'vi'|'en'
+  const lang     = useAppStore(s => s.language)
   const navigate = useNavigate()
 
   const [session,      setSession]      = useState<QRSyncSession | null>(null)

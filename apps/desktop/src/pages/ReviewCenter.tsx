@@ -59,7 +59,7 @@ export default function ReviewCenter() {
   useRealtimeSync(user?.id, ['flashcards','review_logs'], load)
 
   const generatePlan = (topicId:string)=>{
-    const exam = examMap[topicId]; if(!exam) return null; const daysLeft=Math.max(1, Math.ceil((new Date(exam).getTime()-Date.now())/86400000)); const allCards=[...(buckets?.dueNow??[]), ...(buckets?.d1??[]), ...(buckets?.d3??[]), ...(buckets?.d7??[]), ...(buckets?.later??[])].filter(c=>c.topicId===topicId); const total=allCards.length; const dailyGoalVal=(useAppStore.getState() as any).dailyGoal ?? 20; const perDay=Math.ceil(total/Math.max(1,daysLeft)); return {daysLeft, total, perDay, needIncrease: perDay>dailyGoalVal, dailyGoalVal}
+    const exam = examMap[topicId]; if(!exam) return null; const daysLeft=Math.max(1, Math.ceil((new Date(exam).getTime()-Date.now())/86400000)); const allCards=[...(buckets?.dueNow??[]), ...(buckets?.d1??[]), ...(buckets?.d3??[]), ...(buckets?.d7??[]), ...(buckets?.later??[])].filter(c=>c.topicId===topicId); const total=allCards.length; const dailyGoalVal=useAppStore.getState().dailyGoal ?? 20; const perDay=Math.ceil(total/Math.max(1,daysLeft)); return {daysLeft, total, perDay, needIncrease: perDay>dailyGoalVal, dailyGoalVal}
   }
   const applyPlan = async()=>{
     if(!planTopic || !buckets) return; setApplying(true); try{

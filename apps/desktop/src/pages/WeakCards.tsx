@@ -15,7 +15,7 @@ function errorRate(c: Flashcard) {
 
 export default function WeakCards() {
   const navigate = useNavigate()
-  const lang = useAppStore((s: any) => s.language) as 'vi'|'en'
+  const lang = useAppStore(s => s.language)
   const user     = useAppStore((s) => s.user)
 
   const RATINGS: { label: string; value: ReviewRating; bg: string; hover: string; text: string; k: string; border: string; hint: string }[] = [

@@ -8,7 +8,7 @@ import { t } from '@flashlearn/shared-utils'
 import type { Flashcard } from '@flashlearn/shared-types'
 
 export default function GlobalSearch() {
-  const lang = useAppStore((s: any) => s.language) as 'vi'|'en'
+  const lang = useAppStore(s => s.language)
   const user = useAppStore((s) => s.user)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Flashcard[]>([])

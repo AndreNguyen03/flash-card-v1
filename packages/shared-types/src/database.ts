@@ -1,3 +1,11 @@
+// Row returned by get_daily_ai_usage / get_guest_daily_usage (RETURNS TABLE)
+export interface DailyAiUsageRow {
+  used: number
+  remaining: number
+  limit_val: number
+  reset_at: string
+}
+
 export interface Database {
   public: {
     Tables: {
@@ -140,7 +148,16 @@ export interface Database {
       }
     }
     Views: Record<string, never>
-    Functions: Record<string, never>
+    Functions: {
+      get_daily_ai_usage: {
+        Args: { p_user_id: string }
+        Returns: DailyAiUsageRow[]
+      }
+      get_guest_daily_usage: {
+        Args: { p_user_id: string }
+        Returns: DailyAiUsageRow[]
+      }
+    }
     Enums: Record<string, never>
   }
 }

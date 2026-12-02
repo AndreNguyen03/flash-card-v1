@@ -33,7 +33,7 @@ const colorByLevel = [
 const GRAD4 = 'linear-gradient(135deg, #7C3AED 0%, #6366F1 55%, #06B6D4 100%)'
 
 export function ContributionHeatmap({ data, weeks = 53, title }: Props) {
-  const lang = useAppStore((s: any) => s.language) as 'vi'|'en'
+  const lang = useAppStore(s => s.language)
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US'
 
   const { days, months, start, end } = useMemo(() => {

@@ -23,7 +23,7 @@ function ratingLabel(lang: 'vi'|'en', v: ReviewRating): string {
 type FlipState = 'idle' | 'squishing' | 'expanding'
 
 export default function Overlay() {
-  const lang = useAppStore((s: any) => s.language) as 'vi'|'en'
+  const lang = useAppStore(s => s.language)
   const user           = useAppStore((s) => s.user)
   const setOverlayMode = useAppStore((s) => s.setOverlayMode)
 
